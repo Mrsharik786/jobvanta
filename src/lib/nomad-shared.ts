@@ -1,4 +1,6 @@
 import type { JobSearchParams } from './jobs/search';
+import type { RemoteScope } from './types';
+import { REMOTE_SCOPE_LABELS, isRemoteScope } from './remote-prefs';
 
 /**
  * Client-safe helpers and types for the Nomad Center (remote-only hub).
@@ -16,6 +18,10 @@ export interface NomadFilters {
   category: NomadCategoryId;
   q: string;
   location: string;
+  company: string;
+  scope: '' | RemoteScope;
+  country: string;
+  currency: string;
   employmentTypes: string[];
   experienceLevels: string[];
   education: string[];
@@ -37,7 +43,24 @@ export interface NomadOverview {
   topCompanies: Array<{ name: string; count: number }>;
   topSkills: Array<{ skill: string; count: number }>;
   topSources: Array<{ source: string; name: string; count: number }>;
+  topCurrencies: Array<{ currency: string; count: number }>;
+  scopeCounts: Record<RemoteScope, number>;
   generatedAt: string;
+}
+
+export interface NomadSkillGap {
+  hasSkills: boolean;
+  total: number;
+  covered: number;
+  coveragePct: number;
+  matched: Array<{ skill: string; count: number }>;
+  missing: Array<{ skill: string; count: number }>;
+}
+
+export interface NomadRemotePreferences {
+  remoteOnly: boolean;
+  remoteRegion: string;
+  remoteTimeZone: string;
 }
 
 const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'FREELANCE', 'INTERNSHIP', 'APPRENTICESHIP', 'TEMPORARY', 'VOLUNTEER', 'OTHER'];
@@ -67,15 +90,23 @@ export function nomadCategoryDefaults(category: NomadCategoryId): Pick<NomadFilt
   }
 }
 
-/** Switch category while keeping the user's keyword, region text, date filter, and page size. */
+/** Switch category while keeping the user's keyword, region text, company, scope, country, currency, date filter, and page size. */
 export function applyNomadCategory(category: NomadCategoryId, base?: Partial<NomadFilters>): NomadFilters {
   const defaults = nomadCategoryDefaults(category);
-  const posted = base?.postedDays != null && Number.isFinite(base.postedDays) && base.postedDays > 0 ? Math.max(1, Math.min(365, Math.round(base.postedDays))) : null;
+  const posted =
+    base?.postedDays != null && Number.isFinite(base.postedDays) && base.postedDays > 0
+      ? Math.max(1, Math.min(365, Math.round(base.postedDays)))
+      : null;
   const limit = Math.max(1, Math.min(NOMAD_MAX_LIMIT, Math.round(Number(base?.limit) || NOMAD_DEFAULT_LIMIT)));
+  const scope = isRemoteScope(base?.scope) ? base!.scope! : '';
   return {
     category,
     q: (base?.q ?? '').trim().slice(0, 120),
     location: (base?.location ?? '').trim().slice(0, 100),
+    company: (base?.company ?? '').trim().slice(0, 100),
+    scope,
+    country: (base?.country ?? '').trim().toLowerCase().slice(0, 12),
+    currency: (base?.currency ?? '').trim().toUpperCase().slice(0, 3),
     employmentTypes: defaults.employmentTypes,
     experienceLevels: defaults.experienceLevels,
     education: defaults.education,
@@ -106,8 +137,12 @@ export function buildNomadSearchParams(filters: NomadFilters): JobSearchParams {
   const page = Math.max(1, Math.round(Number(filters.page) || 1));
   const limit = Math.max(1, Math.min(NOMAD_MAX_LIMIT, Math.round(Number(filters.limit) || NOMAD_DEFAULT_LIMIT)));
   const sort: JobSearchParams['sort'] = filters.sort === 'match' ? 'match' : filters.sort === 'salary' ? 'salary' : 'recent';
-  const salary = filters.minSalaryAnnual != null && Number.isFinite(filters.minSalaryAnnual) && filters.minSalaryAnnual > 0 ? Math.round(filters.minSalaryAnnual) : null;
+  const salary =
+    filters.minSalaryAnnual != null && Number.isFinite(filters.minSalaryAnnual) && filters.minSalaryAnnual > 0
+      ? Math.round(filters.minSalaryAnnual)
+      : null;
   const posted = filters.postedDays != null && Number.isFinite(filters.postedDays) && filters.postedDays > 0 ? Math.round(filters.postedDays) : null;
+  const currencyRaw = (filters.currency ?? '').trim().toUpperCase();
   return {
     q: (filters.q ?? '').trim().slice(0, 120),
     location: (filters.location ?? '').trim().slice(0, 100),
@@ -117,8 +152,10 @@ export function buildNomadSearchParams(filters: NomadFilters): JobSearchParams {
     education: cleanList(filters.education, EDUCATION),
     industries: [],
     source: '',
-    country: '',
-    currency: '',
+    country: (filters.country ?? '').trim().toLowerCase().slice(0, 12),
+    currency: /^[A-Z]{3}$/.test(currencyRaw) ? currencyRaw : '',
+    company: (filters.company ?? '').trim().slice(0, 100),
+    remoteScope: isRemoteScope(filters.scope) ? filters.scope : '',
     minSalaryAnnual: salary,
     postedDays: posted,
     sort,
@@ -134,6 +171,10 @@ export function nomadQueryString(filters: NomadFilters): string {
   if (filters.category && filters.category !== 'all') sp.set('category', filters.category);
   if (filters.q) sp.set('q', filters.q);
   if (filters.location) sp.set('location', filters.location);
+  if (filters.company) sp.set('company', filters.company);
+  if (isRemoteScope(filters.scope)) sp.set('scope', filters.scope);
+  if (filters.country) sp.set('country', filters.country);
+  if (filters.currency) sp.set('currency', filters.currency);
   if (filters.employmentTypes.length) sp.set('type', filters.employmentTypes.join(','));
   if (filters.experienceLevels.length) sp.set('level', filters.experienceLevels.join(','));
   if (filters.education.length) sp.set('education', filters.education.join(','));
@@ -143,4 +184,47 @@ export function nomadQueryString(filters: NomadFilters): string {
   if (filters.page > 1) sp.set('page', String(filters.page));
   if (filters.limit !== NOMAD_DEFAULT_LIMIT) sp.set('limit', String(filters.limit));
   return sp.toString();
+}
+
+const ALERT_CATEGORY_LABELS: Record<NomadCategoryId, string> = {
+  all: 'All remote jobs',
+  best: 'Remote jobs for me',
+  'high-paying': 'High-paying remote jobs',
+  entry: 'Entry-level remote jobs',
+  flexible: 'Flexible remote jobs',
+  'no-degree': 'Remote jobs with no degree needed',
+};
+
+/** Auto-generated name for a one-click remote alert. */
+export function nomadAlertName(filters: NomadFilters): string {
+  const parts = [ALERT_CATEGORY_LABELS[filters.category] ?? 'Remote jobs'];
+  if (filters.q) parts.push(`“${filters.q.slice(0, 30)}”`);
+  if (filters.company) parts.push(`at ${filters.company.slice(0, 30)}`);
+  if (isRemoteScope(filters.scope)) parts.push(REMOTE_SCOPE_LABELS[filters.scope]);
+  if (filters.country) parts.push(`in ${filters.country.toUpperCase()}`);
+  if (filters.currency) parts.push(`paid in ${filters.currency}`);
+  if (filters.postedDays) parts.push(`last ${filters.postedDays}d`);
+  return parts.join(' · ').slice(0, 80);
+}
+
+/** Saved-search params for a remote-only search. Workplace is always REMOTE. */
+export function nomadSavedSearchParams(filters: NomadFilters) {
+  return {
+    q: filters.q ?? '',
+    location: filters.location ?? '',
+    workplace: 'REMOTE' as const,
+    employmentTypes: filters.employmentTypes ?? [],
+    experienceLevels: filters.experienceLevels ?? [],
+    education: filters.education ?? [],
+    industries: [],
+    source: '',
+    country: filters.country ?? '',
+    currency: filters.currency ?? '',
+    company: filters.company ?? '',
+    remoteScope: isRemoteScope(filters.scope) ? filters.scope : '',
+    minSalaryAnnual: filters.minSalaryAnnual ?? null,
+    postedDays: filters.postedDays ?? null,
+    sort: filters.sort ?? 'recent',
+    category: '',
+  };
 }

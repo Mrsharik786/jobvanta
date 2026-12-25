@@ -37,6 +37,21 @@ export async function fetchJson<T>(url: string, headers: Record<string, string> 
   return (await res.json()) as T;
 }
 
+export async function fetchText(url: string, headers: Record<string, string> = {}, timeoutMs = 25000): Promise<string> {
+  const contact = process.env.USAJOBS_EMAIL || process.env.ADMIN_EMAIL || 'contact@jobvanta.local';
+  const res = await fetch(url, {
+    headers: {
+      Accept: 'application/rss+xml, application/xml, text/xml, text/plain, */*',
+      'User-Agent': `JOBVANTA/1.0 (job discovery; contact: ${contact})`,
+      ...headers,
+    },
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`${url} returned HTTP ${res.status}`);
+  return await res.text();
+}
+
 export function safeUrl(value: unknown, fallback = ''): string {
   if (typeof value !== 'string') return fallback;
   try {

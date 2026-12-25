@@ -23,6 +23,9 @@ export type ExperienceLevel =
 
 export type WorkplaceType = 'REMOTE' | 'HYBRID' | 'ONSITE' | 'UNKNOWN';
 
+/** Remote eligibility read from the listing text. UNKNOWN means the listing does not say. */
+export type RemoteScope = 'WORLDWIDE' | 'REGION' | 'COUNTRY' | 'UNKNOWN';
+
 export type EducationLevel =
   | 'NONE'
   | 'HIGH_SCHOOL'
@@ -168,6 +171,12 @@ export interface UserProfile {
   desiredSalaryPeriod: 'YEAR' | 'HOUR';
   preferredLocations: string[];
   workPreference: 'ANY' | 'REMOTE' | 'HYBRID' | 'ONSITE';
+  /** Rank remote roles higher and non-remote roles lower in match scores. */
+  remoteOnly: boolean;
+  /** Where the user can work remotely ('' = no preference, 'worldwide', or a region code). */
+  remoteRegion: string;
+  /** Saved time zone preference such as 'UTC+2' ('' = no preference). */
+  remoteTimeZone: string;
   employmentTypes: EmploymentType[];
   industries: string[];
   openToWork: boolean;
@@ -195,6 +204,9 @@ export const EMPTY_PROFILE: UserProfile = {
   desiredSalaryPeriod: 'YEAR',
   preferredLocations: [],
   workPreference: 'ANY',
+  remoteOnly: false,
+  remoteRegion: '',
+  remoteTimeZone: '',
   employmentTypes: [],
   industries: [],
   openToWork: true,
@@ -234,6 +246,7 @@ export interface JobRecord {
   location: string;
   isRemote: boolean;
   workplaceType: WorkplaceType;
+  remoteScope: RemoteScope;
   employmentType: EmploymentType;
   experienceLevel: ExperienceLevel;
   educationRequirement: EducationLevel;
@@ -307,6 +320,7 @@ export interface NormalizedJob {
   location: string;
   isRemote: boolean;
   workplaceType: WorkplaceType;
+  remoteScope?: RemoteScope;
   employmentType: EmploymentType;
   experienceLevel: ExperienceLevel;
   educationRequirement: EducationLevel;

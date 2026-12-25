@@ -11,7 +11,9 @@ import {
   type FeedCategoryId,
   type JobSearchParams,
 } from '@/lib/jobs/search';
+import { REMOTE_SCOPE_LABELS } from '@/lib/remote-prefs';
 import { EDUCATION_LABELS, EMPLOYMENT_TYPE_LABELS, EXPERIENCE_LABELS, SOURCE_LABELS } from '@/lib/utils';
+import type { RemoteScope } from '@/lib/types';
 
 export const MAX_SAVED_SEARCHES = 30;
 
@@ -59,6 +61,8 @@ export const savedSearchParamsSchema = z.object({
   currency: z
     .union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code.')])
     .optional(),
+  company: z.string().trim().max(100).optional(),
+  remoteScope: z.union([z.enum(['WORLDWIDE', 'REGION', 'COUNTRY', 'UNKNOWN']), z.literal('')]).optional(),
   minSalaryAnnual: z.number().int().min(0).max(10000000).nullable().optional(),
   postedDays: z.number().int().min(0).max(365).nullable().optional(),
   sort: z.enum(['recent', 'match', 'salary']).optional(),
@@ -76,6 +80,8 @@ export type SavedSearchFilters = {
   source: string;
   country: string;
   currency: string;
+  company: string;
+  remoteScope: RemoteScope | '';
   minSalaryAnnual: number | null;
   postedDays: number | null;
   sort: 'recent' | 'match' | 'salary';
@@ -108,6 +114,8 @@ function normalizeParsed(p: ParsedParams): SavedSearchFilters {
     source: p.source ?? '',
     country: p.country ?? '',
     currency: p.currency ?? '',
+    company: p.company ?? '',
+    remoteScope: (p.remoteScope ?? '') as RemoteScope | '',
     minSalaryAnnual: p.minSalaryAnnual ?? null,
     postedDays: p.postedDays ?? null,
     sort: p.sort ?? 'recent',
@@ -146,6 +154,8 @@ export function describeSavedSearch(rawParams: unknown): string[] {
   if (filters.source) chips.push(`Source: ${SOURCE_LABELS[filters.source] ?? filters.source}`);
   if (filters.country) chips.push(`Country: ${countryLabel(filters.country)}`);
   if (filters.currency) chips.push(`Paid in ${filters.currency}`);
+  if (filters.company) chips.push(`Company: ${filters.company}`);
+  if (filters.remoteScope) chips.push(`Remote eligibility: ${REMOTE_SCOPE_LABELS[filters.remoteScope] ?? filters.remoteScope}`);
   if (filters.minSalaryAnnual && filters.minSalaryAnnual > 0) {
     chips.push(`Pay from $${filters.minSalaryAnnual.toLocaleString('en-US')} (USD-equivalent)`);
   }

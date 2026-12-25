@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidRemoteRegion, isValidRemoteTimeZone } from './remote-prefs';
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   DEFAULT_SETTINGS,
@@ -157,6 +158,9 @@ export const profileUpdateSchema = z.object({
       desiredSalaryPeriod: z.enum(['YEAR', 'HOUR']).optional(),
       preferredLocations: z.array(z.string().trim().min(1).max(160)).max(10).optional(),
       workPreference: z.enum(['ANY', 'REMOTE', 'HYBRID', 'ONSITE']).optional(),
+      remoteOnly: z.boolean().optional(),
+      remoteRegion: z.string().trim().max(30).refine((v) => isValidRemoteRegion(v), { message: 'Choose a valid remote region.' }).optional(),
+      remoteTimeZone: z.string().trim().max(10).refine((v) => isValidRemoteTimeZone(v), { message: 'Choose a valid time zone.' }).optional(),
       employmentTypes: z.array(z.enum(employmentTypes)).max(9).optional(),
       industries: z.array(z.string().trim().max(100)).max(15).optional(),
       openToWork: z.boolean().optional(),
@@ -346,6 +350,9 @@ export function normalizeProfile(raw: unknown): UserProfile {
     desiredSalaryPeriod: r.desiredSalaryPeriod === 'HOUR' ? 'HOUR' : 'YEAR',
     preferredLocations: arr(r.preferredLocations),
     workPreference: r.workPreference ?? 'ANY',
+    remoteOnly: r.remoteOnly === true,
+    remoteRegion: typeof r.remoteRegion === 'string' && isValidRemoteRegion(r.remoteRegion) ? r.remoteRegion : '',
+    remoteTimeZone: typeof r.remoteTimeZone === 'string' && isValidRemoteTimeZone(r.remoteTimeZone) ? r.remoteTimeZone : '',
     employmentTypes: arr(r.employmentTypes) as EmploymentType[],
     industries: arr(r.industries),
     openToWork: r.openToWork !== false,

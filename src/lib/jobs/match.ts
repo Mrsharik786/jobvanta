@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { canonicalSkill, EDUCATION_RANK, EDUCATION_LABELS_FULL, extractSkills, skillCategory } from './taxonomy';
 import { annualizeSalary } from './normalize';
+import { detectTimeZoneHints, remoteRegionLabel, remoteRegionMatches } from '../remote-prefs';
 
 const STOPWORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'you', 'our', 'are', 'will', 'have', 'has', 'into', 'per', 'job', 'role',
@@ -74,16 +75,40 @@ function locationScore(profile: UserProfile, job: JobRecord): { value: number | 
   const jobPlaceUnknown = !jobLocation.trim() || /location not specified|not specified|unknown|various|multiple/.test(jobLocation);
   const everywhere = /\b(worldwide|anywhere|global|remote|telecommute|work from home|nationwide|europe|asia|africa|americas|emea|apac|latam)\b/.test(jobLocation);
 
-  // If the job is remote, work preference is the main factor.
+  // If the job is remote, work preference and remote region preference are the main factors.
   if (job.isRemote || job.workplaceType === 'REMOTE') {
-    if (pref === 'REMOTE') return { value: 1, reason: 'Remote role matches your remote work preference.' };
-    if (pref === 'ANY') return { value: 1, reason: 'This remote role allows you to work from your preferred location.' };
-    if (pref === 'HYBRID') return { value: 0.65, reason: 'This role is remote; your profile prefers hybrid work.' };
-    return { value: 0.35, reason: 'This role is remote; your profile prefers on-site work.' };
+    let value = pref === 'ONSITE' ? 0.35 : pref === 'HYBRID' ? 0.65 : 1;
+    let reason =
+      pref === 'REMOTE' || profile.remoteOnly
+        ? 'Remote role matches your remote work preference.'
+        : pref === 'ANY'
+          ? 'This remote role allows you to work from your preferred location.'
+          : pref === 'HYBRID'
+            ? 'This role is remote; your profile prefers hybrid work.'
+            : 'This role is remote; your profile prefers on-site work.';
+    const remoteRegion = profile.remoteRegion || '';
+    if (remoteRegion && remoteRegion !== 'worldwide') {
+      const label = remoteRegionLabel(remoteRegion);
+      if (job.remoteScope === 'WORLDWIDE' || remoteRegionMatches(remoteRegion, job)) {
+        reason = `This remote role lists hiring locations that include your remote region preference (${label}).`;
+      } else if (job.remoteScope === 'REGION' || job.remoteScope === 'COUNTRY') {
+        value = Math.min(value, 0.35);
+        reason = `This remote role is limited to a region or country that may not include ${label}. Check the listing text.`;
+      } else {
+        value = Math.min(value, 0.9);
+        reason = `This remote role does not state a region limit. Check that it hires in ${label}.`;
+      }
+    }
+    return { value, reason };
   }
 
+  if (profile.remoteOnly || pref === 'REMOTE') {
+    return {
+      value: 0.1,
+      reason: profile.remoteOnly ? 'Your profile prefers remote-only roles, and this role is not marked remote.' : 'This role is not marked remote, and your profile prefers remote work.',
+    };
+  }
   if (!userPlaces.length && pref === 'ANY') return { value: null };
-  if (pref === 'REMOTE') return { value: 0.1, reason: 'This role is not marked remote, and your profile prefers remote work.' };
 
   if (jobPlaceUnknown) {
     return { value: pref === 'ONSITE' || pref === 'HYBRID' ? 0.6 : null, reason: 'The job location is not stated clearly.' };
@@ -299,6 +324,12 @@ export function scoreJob(profile: UserProfile, job: JobRecord): JobMatch | null 
   // 5. Location & work arrangement
   const loc = locationScore(profile, job);
   if (loc.reason) reasons.push(loc.reason);
+  if ((job.isRemote || job.workplaceType === 'REMOTE') && profile.remoteTimeZone) {
+    const zones = detectTimeZoneHints(`${job.location} ${job.description}`);
+    if (zones.length > 0) {
+      reasons.push(`The listing mentions time zone references (${zones.join(', ')}). Check that the schedule fits your time zone preference (${profile.remoteTimeZone.replace('-', '−')}).`);
+    }
+  }
   components.push({ key: 'location', weight: 12, value: loc.value });
 
   // 6. Salary expectations

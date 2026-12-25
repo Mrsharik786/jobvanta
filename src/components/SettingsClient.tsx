@@ -6,6 +6,7 @@ import {
   Bell, BellRing, Check, Database, Download, Loader2, Lock, Mail, Save, ShieldCheck, Smartphone, Trash2, UserRound,
 } from 'lucide-react';
 import type { EmploymentType, PublicUser, Role } from '@/lib/types';
+import { REMOTE_REGION_OPTIONS, REMOTE_TIMEZONE_OPTIONS } from '@/lib/remote-prefs';
 import { EMPLOYMENT_TYPE_LABELS, cn, parseCommaList } from '@/lib/utils';
 import { Alert, PageHeader } from './ui';
 
@@ -65,6 +66,9 @@ export function SettingsClient({ user }: { user: PublicUser }) {
   const [period, setPeriod] = useState(p.desiredSalaryPeriod || 'YEAR');
   const [preferredLocations, setPreferredLocations] = useState(p.preferredLocations.join(', '));
   const [workPreference, setWorkPreference] = useState(p.workPreference);
+  const [remoteOnly, setRemoteOnly] = useState(Boolean(p.remoteOnly));
+  const [remoteRegion, setRemoteRegion] = useState(p.remoteRegion || '');
+  const [remoteTimeZone, setRemoteTimeZone] = useState(p.remoteTimeZone || '');
   const [employmentTypes, setEmploymentTypes] = useState<EmploymentType[]>(p.employmentTypes);
   const [industries, setIndustries] = useState(p.industries.join(', '));
   const [certifications, setCertifications] = useState(p.certifications.join(', '));
@@ -137,7 +141,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
         yearsExperience: Math.max(0, Math.min(60, Number(years) || 0)), highestEducation,
         desiredSalaryMin: desiredSalaryMin && Number(desiredSalaryMin) > 0 ? Math.round(Number(desiredSalaryMin)) : null,
         desiredSalaryCurrency: currency, desiredSalaryPeriod: period,
-        preferredLocations: parseCommaList(preferredLocations), workPreference, employmentTypes,
+        preferredLocations: parseCommaList(preferredLocations), workPreference, remoteOnly, remoteRegion, remoteTimeZone, employmentTypes,
         industries: parseCommaList(industries), certifications: parseCommaList(certifications), languages: parseCommaList(languages),
         openToWork, location: location.trim(),
       },
@@ -278,6 +282,31 @@ export function SettingsClient({ user }: { user: PublicUser }) {
               <div>
                 <label htmlFor="s-pref-loc" className="label">Preferred locations <span className="font-normal text-muted">(comma separated)</span></label>
                 <input id="s-pref-loc" className="input" placeholder="Remote, New York, London" value={preferredLocations} onChange={(e) => setPreferredLocations(e.target.value)} />
+              </div>
+              <div className="sm:col-span-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/70 dark:bg-emerald-950/20">
+                <p className="text-sm font-bold text-ink">Remote work preferences</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">Used in the Nomad Center and in your match scores. Remote eligibility labels come only from listing text, so some roles will say the region is not stated.</p>
+                <div className="mt-2">
+                  <Toggle checked={remoteOnly} onChange={setRemoteOnly} label="Remote-only roles" description="Rank remote roles higher and lower non-remote roles in your match scores." />
+                </div>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="s-remote-region" className="label">Where can you work remotely?</label>
+                    <select id="s-remote-region" className="select" value={remoteRegion} onChange={(e) => setRemoteRegion(e.target.value)}>
+                      {REMOTE_REGION_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="s-remote-tz" className="label">Your time zone</label>
+                    <select id="s-remote-tz" className="select" value={remoteTimeZone} onChange={(e) => setRemoteTimeZone(e.target.value)}>
+                      {REMOTE_TIMEZONE_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
               <div>
                 <label htmlFor="s-salary" className="label">Minimum desired pay</label>

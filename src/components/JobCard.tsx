@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { Clock, MapPin, Wallet, ArrowUpRight, Sparkles } from 'lucide-react';
 import type { JobWithMatch } from '@/lib/types';
-import { EMPLOYMENT_TYPE_LABELS, EXPERIENCE_LABELS, WORKPLACE_LABELS, formatSalary, timeAgo } from '@/lib/utils';
+import { REMOTE_SCOPE_LABELS } from '@/lib/remote-prefs';
+import { EMPLOYMENT_TYPE_LABELS, EXPERIENCE_LABELS, WORKPLACE_LABELS, cn, formatSalary, timeAgo } from '@/lib/utils';
 import { CompanyAvatar, MatchRing } from './ui';
 import { SaveButton } from './SaveButton';
 
@@ -48,6 +49,19 @@ export function JobCard({ job, compact = false }: { job: JobWithMatch; compact?:
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {job.workplaceType && job.workplaceType !== 'UNKNOWN' && (
           <span className="badge bg-brand-soft text-brand">{WORKPLACE_LABELS[job.workplaceType] ?? job.workplaceType}</span>
+        )}
+        {(job.isRemote || job.workplaceType === 'REMOTE') && job.remoteScope && job.remoteScope !== 'UNKNOWN' && (
+          <span
+            title="Remote eligibility read from the listing location and text"
+            className={cn(
+              'badge',
+              job.remoteScope === 'WORLDWIDE' && 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+              job.remoteScope === 'REGION' && 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+              job.remoteScope === 'COUNTRY' && 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+            )}
+          >
+            {REMOTE_SCOPE_LABELS[job.remoteScope]}
+          </span>
         )}
         <span className="badge bg-soft text-muted">{EMPLOYMENT_TYPE_LABELS[job.employmentType] ?? job.employmentType}</span>
         {job.experienceLevel && job.experienceLevel !== 'UNKNOWN' && (

@@ -4,6 +4,7 @@ import type {
   EmploymentType,
   ExperienceLevel,
   JobRecord,
+  RemoteScope,
   WorkplaceType,
 } from '../types';
 
@@ -22,6 +23,7 @@ export function jobRowToRecord(row: JobRow): JobRecord {
     location: row.location,
     isRemote: row.isRemote,
     workplaceType: row.workplaceType as WorkplaceType,
+    remoteScope: (row.remoteScope as RemoteScope) || 'UNKNOWN',
     employmentType: row.employmentType as EmploymentType,
     experienceLevel: row.experienceLevel as ExperienceLevel,
     educationRequirement: row.educationRequirement as EducationLevel,

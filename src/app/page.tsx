@@ -39,6 +39,7 @@ export default async function LandingPage() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Logo />
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted md:flex" aria-label="Landing">
+            <Link href="/nomad" className="font-semibold text-emerald-700 transition-colors hover:text-ink dark:text-emerald-300">Remote jobs</Link>
             <a href="#features" className="transition-colors hover:text-ink">Features</a>
             <a href="#how-it-works" className="transition-colors hover:text-ink">How it works</a>
             <a href="#jobs" className="transition-colors hover:text-ink">Live jobs</a>

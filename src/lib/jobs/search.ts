@@ -4,12 +4,14 @@ import { applications, companies, jobs, savedJobs, type JobRow } from '@/db/sche
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { jobRowsToRecords, jobRowToRecord } from './convert';
 import { isProfileMatchable, scoreJob } from './match';
+import { isRemoteScope } from '../remote-prefs';
 import type {
   ApplicationStatus,
   JobMatch,
   JobRecord,
   JobWithMatch,
   PublicUser,
+  RemoteScope,
   UserProfile,
 } from '../types';
 import type { CompanyRow as CompanyTableRow } from '@/db/schema';
@@ -45,6 +47,10 @@ export interface JobSearchParams {
   country?: string;
   /** ISO currency code of the listed pay, e.g. USD or EUR. */
   currency?: string;
+  /** Match a company name in the listing (used by the Nomad Center). */
+  company?: string;
+  /** Remote eligibility read from the listing text. */
+  remoteScope?: RemoteScope | '';
   minSalaryAnnual?: number | null;
   postedDays?: number | null;
   sort?: JobSort;
@@ -150,6 +156,8 @@ export function parseJobQuery(sp: URLSearchParams): JobSearchParams {
     source: (sp.get('source') || '').trim(),
     country: (sp.get('country') || '').trim().toLowerCase().slice(0, 12),
     currency: (sp.get('currency') || '').trim().toUpperCase().slice(0, 3),
+    company: (sp.get('company') || '').trim().slice(0, 100),
+    remoteScope: isRemoteScope(sp.get('scope')) ? (sp.get('scope') as RemoteScope) : '',
     minSalaryAnnual,
     postedDays: num('posted'),
     sort,
@@ -171,6 +179,8 @@ export function paramsToQueryString(params: JobSearchParams): string {
   if (params.source) sp.set('source', params.source);
   if (params.country) sp.set('country', params.country);
   if (params.currency) sp.set('currency', params.currency);
+  if (params.company) sp.set('company', params.company);
+  if (params.remoteScope) sp.set('scope', params.remoteScope);
   if (params.minSalaryAnnual) sp.set('minSalary', String(params.minSalaryAnnual));
   if (params.postedDays) sp.set('posted', String(params.postedDays));
   if (params.sort) sp.set('sort', params.sort);
@@ -292,6 +302,8 @@ export function buildWhere(params: JobSearchParams, profile?: UserProfile | null
     if (country) conds.push(sql`${jobs.location} ~* ${country.pattern}`);
   }
   if (params.currency) conds.push(eq(jobs.salaryCurrency, params.currency.toUpperCase()));
+  if (params.company) conds.push(ilike(jobs.companyName, `%${escapeLike(params.company)}%`));
+  if (params.remoteScope && isRemoteScope(params.remoteScope)) conds.push(eq(jobs.remoteScope, params.remoteScope));
 
   if (params.category === 'remote' && wp !== 'REMOTE') {
     conds.push(or(eq(jobs.isRemote, true), eq(jobs.workplaceType, 'REMOTE'))!);

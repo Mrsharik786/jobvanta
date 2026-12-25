@@ -51,6 +51,7 @@ function jobRowToMatchJob(row: JobRow) {
     location: row.location,
     isRemote: row.isRemote,
     workplaceType: row.workplaceType as 'REMOTE' | 'HYBRID' | 'ONSITE' | 'UNKNOWN',
+    remoteScope: (row.remoteScope as 'WORLDWIDE' | 'REGION' | 'COUNTRY' | 'UNKNOWN') || 'UNKNOWN',
     employmentType: row.employmentType as never,
     experienceLevel: row.experienceLevel as never,
     educationRequirement: row.educationRequirement as never,

@@ -1,5 +1,8 @@
 import type { JobSourceAdapter } from './types';
 import { arbeitnowAdapter } from './arbeitnow';
+import { remoteOkAdapter } from './remoteok';
+import { himalayasAdapter } from './himalayas';
+import { weWorkRemotelyAdapter } from './weworkremotely';
 import { greenhouseAdapter } from './greenhouse';
 import { ashbyAdapter } from './ashby';
 import { leverAdapter } from './lever';
@@ -28,6 +31,9 @@ export const JOB_ADAPTERS: JobSourceAdapter[] = [
   personioAdapter,
   teamtailorAdapter,
   arbeitnowAdapter,
+  remoteOkAdapter,
+  himalayasAdapter,
+  weWorkRemotelyAdapter,
   adzunaAdapter,
   usajobsAdapter,
 ];

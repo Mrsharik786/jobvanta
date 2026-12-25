@@ -46,6 +46,7 @@ export function makeJob(overrides: Partial<JobRecord> = {}): JobRecord {
     location: 'Austin, TX',
     isRemote: false,
     workplaceType: 'ONSITE',
+    remoteScope: 'UNKNOWN',
     employmentType: 'FULL_TIME',
     experienceLevel: 'MID',
     educationRequirement: 'HIGH_SCHOOL',

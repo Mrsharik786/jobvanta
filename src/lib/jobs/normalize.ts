@@ -5,6 +5,7 @@ import type {
   NormalizedJob,
   WorkplaceType,
 } from '../types';
+import { inferRemoteScope } from '../remote-prefs';
 import { canonicalizeSkillList, extractSkills } from './taxonomy';
 import { normalizeWhitespace, slugify, truncate } from '../utils';
 
@@ -406,6 +407,9 @@ export function normalizeJob(raw: RawJobInput): NormalizedJob {
   const category = raw.department?.trim() || raw.categoryHint?.trim() || industry;
 
   const excerpt = description ? truncate(description, 220) : '';
+  const remoteScope = workplace.isRemote || workplace.workplaceType === 'REMOTE'
+    ? inferRemoteScope({ location, description, title })
+    : 'UNKNOWN';
 
   return {
     source: raw.source,
@@ -420,12 +424,15 @@ export function normalizeJob(raw: RawJobInput): NormalizedJob {
     location,
     isRemote: workplace.isRemote,
     workplaceType: workplace.workplaceType,
+    remoteScope,
     employmentType,
     experienceLevel,
     educationRequirement,
     minYears,
-    salaryMin,
-    salaryMax,
+    // The jobs table stores whole currency units; keep cents out of the stored
+    // columns but annualize from the exact amount above.
+    salaryMin: salaryMin != null ? Math.round(salaryMin) : null,
+    salaryMax: salaryMax != null ? Math.round(salaryMax) : null,
     salaryCurrency,
     salaryPeriod,
     salaryRaw,
