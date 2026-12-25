@@ -20,12 +20,14 @@ export function FollowCompanyButton({
   signedIn,
   compact = false,
   loginHref = '/login?next=%2Fnomad',
+  onChanged,
 }: {
   companyName: string;
   initialFollowed?: boolean;
   signedIn: boolean;
   compact?: boolean;
   loginHref?: string;
+  onChanged?: (followed: boolean) => void;
 }) {
   const router = useRouter();
   const key = companyKey(companyName);
@@ -85,6 +87,7 @@ export function FollowCompanyButton({
       const next = !followed;
       setFollowed(next);
       window.dispatchEvent(new CustomEvent(FOLLOW_EVENT, { detail: { key, followed: next } }));
+      onChanged?.(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update follow.');
     } finally {

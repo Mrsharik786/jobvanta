@@ -28,13 +28,22 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function NomadCompanyPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function NomadCompanyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
+  const sp = await searchParams;
+  const rawShow = Number(Array.isArray(sp.show) ? sp.show[0] : sp.show);
+  const show = Number.isFinite(rawShow) && rawShow > 0 ? Math.min(150, Math.max(48, Math.round(rawShow))) : 48;
   const user = await getCurrentUser();
   if (user?.role === 'EMPLOYER') redirect('/employer');
   if (user?.role === 'ADMIN') redirect('/admin');
   const signedIn = Boolean(user);
-  const data = await getNomadCompanyPage(slug, user);
+  const data = await getNomadCompanyPage(slug, user, { limit: show });
   if (!data) notFound();
 
   const followed = user ? (await followedCompanyKeys(user.id)).includes(companyKey(data.name)) : false;
@@ -58,7 +67,12 @@ export default async function NomadCompanyPage({ params }: { params: Promise<{ s
         <Link href="/nomad" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-ink">
           <ArrowLeft size={15} /> Back to Nomad Center
         </Link>
-        <Link href="/nomad/weekly" className="text-xs font-bold text-brand hover:underline">New remote jobs this week →</Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {signedIn && (
+            <Link href="/nomad/following" className="text-xs font-bold text-brand hover:underline">Companies you follow →</Link>
+          )}
+          <Link href="/nomad/weekly" className="text-xs font-bold text-brand hover:underline">New remote jobs this week →</Link>
+        </div>
       </div>
 
       <section className="relative mb-6 overflow-hidden rounded-3xl border border-line bg-card p-6 shadow-soft sm:p-8">
@@ -108,12 +122,26 @@ export default async function NomadCompanyPage({ params }: { params: Promise<{ s
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-extrabold tracking-tight text-ink">Open remote roles at {data.name}</h2>
-            <span className="text-xs text-muted">{data.jobs.length} shown</span>
+            <span className="text-xs text-muted">
+              {data.jobs.length === data.remoteCount ? `${data.remoteCount} shown` : `Showing ${data.jobs.length} of ${data.remoteCount}`}
+            </span>
           </div>
           {data.jobs.length > 0 ? (
-            <div className="stagger grid gap-4 md:grid-cols-2">
-              {data.jobs.map((job) => <JobCard key={job.id} job={job} />)}
-            </div>
+            <>
+              <div className="stagger grid gap-4 md:grid-cols-2">
+                {data.jobs.map((job) => <JobCard key={job.id} job={job} />)}
+              </div>
+              {data.remoteCount > data.jobs.length && (
+                <div className="mt-4 flex flex-col items-center gap-1.5">
+                  <Link href={`?show=${Math.min(150, show + 24)}`} className="btn btn-secondary btn-sm">
+                    Load more remote jobs
+                  </Link>
+                  <p className="text-[11px] text-muted">
+                    {data.remoteCount - data.jobs.length} more active remote listing{data.remoteCount - data.jobs.length === 1 ? '' : 's'} at {data.name}
+                  </p>
+                </div>
+              )}
+            </>
           ) : (
             <EmptyState
               icon={Building2}

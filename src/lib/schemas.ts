@@ -180,6 +180,7 @@ export const profileUpdateSchema = z.object({
           interviews: z.boolean().optional(),
           messages: z.boolean().optional(),
           industryUpdates: z.boolean().optional(),
+          remoteDigest: z.boolean().optional(),
           email: z.boolean().optional(),
           push: z.boolean().optional(),
         })

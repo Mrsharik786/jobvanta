@@ -303,7 +303,7 @@ export interface NomadCompanyPageData {
 }
 
 /** Public remote company page built only from active remote listings. */
-export async function getNomadCompanyPage(slugRaw: string, user?: PublicUser | null): Promise<NomadCompanyPageData | null> {
+export async function getNomadCompanyPage(slugRaw: string, user?: PublicUser | null, options?: { limit?: number }): Promise<NomadCompanyPageData | null> {
   let slug = '';
   try {
     slug = decodeURIComponent(slugRaw).trim().toLowerCase();
@@ -367,7 +367,8 @@ export async function getNomadCompanyPage(slugRaw: string, user?: PublicUser | n
   maxs.sort((a, b) => a - b);
   const name = Array.from(nameCounts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
   const profile = user && user.role !== 'EMPLOYER' && isProfileMatchable(user.profile) ? user.profile : null;
-  const records = jobRowsToRecords(rows.slice(0, 48)).map((record) => addMatch(record, profile));
+  const take = Math.max(1, Math.min(150, Math.round(Number(options?.limit) || 48)));
+  const records = jobRowsToRecords(rows.slice(0, take)).map((record) => addMatch(record, profile));
 
   return {
     name,
@@ -391,8 +392,9 @@ export interface NomadWeeklyData {
 }
 
 /** Remote listings added to JOBVANTA in the last 7 days, plus real counts from those listings. */
-export async function getNomadWeekly(user?: PublicUser | null): Promise<NomadWeeklyData> {
+export async function getNomadWeekly(user?: PublicUser | null, limit = 48): Promise<NomadWeeklyData> {
   const db = await getDb();
+  const take = Math.max(1, Math.min(120, Math.round(Number(limit) || 48)));
   const now = Date.now();
   const weekAgo = new Date(now - 7 * 86400000);
   const dayAgo = now - 86400000;
@@ -413,7 +415,7 @@ export async function getNomadWeekly(user?: PublicUser | null): Promise<NomadWee
       .from(jobs)
       .where(weekWhere)
       .limit(3000),
-    db.select().from(jobs).where(weekWhere).orderBy(desc(jobs.discoveredAt)).limit(48),
+    db.select().from(jobs).where(weekWhere).orderBy(desc(jobs.discoveredAt)).limit(take),
   ]);
 
   const companies = new Map<string, number>();

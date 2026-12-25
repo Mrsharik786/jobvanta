@@ -124,6 +124,8 @@ export interface NotificationSettings {
   interviews: boolean;
   messages: boolean;
   industryUpdates: boolean;
+  /** Weekly email digest of new remote jobs that match the user's remote alerts. */
+  remoteDigest: boolean;
   email: boolean;
   push: boolean;
 }
@@ -143,6 +145,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   interviews: true,
   messages: true,
   industryUpdates: true,
+  remoteDigest: true,
   email: true,
   push: true,
 };

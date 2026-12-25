@@ -25,12 +25,15 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-export default async function NomadWeeklyPage() {
+export default async function NomadWeeklyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const rawShow = Number(Array.isArray(sp.show) ? sp.show[0] : sp.show);
+  const show = Number.isFinite(rawShow) && rawShow > 0 ? Math.min(120, Math.max(48, Math.round(rawShow))) : 48;
   const user = await getCurrentUser();
   if (user?.role === 'EMPLOYER') redirect('/employer');
   if (user?.role === 'ADMIN') redirect('/admin');
   const signedIn = Boolean(user);
-  const [weekly, overview] = await Promise.all([getNomadWeekly(user), getNomadOverview()]);
+  const [weekly, overview] = await Promise.all([getNomadWeekly(user, show), getNomadOverview()]);
   const { summary, jobs } = weekly;
   const loginHref = `/login?next=${encodeURIComponent('/nomad/weekly')}`;
 
@@ -73,7 +76,12 @@ export default async function NomadWeeklyPage() {
             <p className="text-sm font-semibold text-ink">
               {summary.newThisWeek.toLocaleString()} new remote job{summary.newThisWeek === 1 ? '' : 's'} this week
             </p>
-            <Link href="/nomad" className="text-xs font-bold text-brand hover:underline">Browse all remote jobs →</Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {signedIn && (
+                <Link href="/nomad/following" className="text-xs font-bold text-brand hover:underline">Followed companies →</Link>
+              )}
+              <Link href="/nomad" className="text-xs font-bold text-brand hover:underline">Browse all remote jobs →</Link>
+            </div>
           </div>
           {jobs.length > 0 ? (
             <>
@@ -81,7 +89,16 @@ export default async function NomadWeeklyPage() {
                 {jobs.map((job) => <JobCard key={job.id} job={job} />)}
               </div>
               {summary.newThisWeek > jobs.length && (
-                <p className="mt-4 text-xs text-muted">Showing the {jobs.length} newest remote listings added this week. Open the Nomad Center to filter the rest.</p>
+                <div className="mt-4 flex flex-col items-center gap-2 text-center">
+                  <p className="text-xs text-muted">
+                    Showing the {jobs.length} newest remote listings added this week of {summary.newThisWeek.toLocaleString()}. Open the Nomad Center to filter the rest.
+                  </p>
+                  {jobs.length < 120 && (
+                    <Link href={`/nomad/weekly?show=${Math.min(120, show + 24)}`} className="btn btn-secondary btn-sm">
+                      Load more remote jobs
+                    </Link>
+                  )}
+                </div>
               )}
             </>
           ) : (

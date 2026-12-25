@@ -1,7 +1,11 @@
-import { desc, eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { discoveryRuns } from '@/db/schema';
+import { discoveryRuns, platformSettings } from '@/db/schema';
 import { runDiscovery, type DiscoverySummary } from './discover';
+
+const UPDATER_LOCK_KEY = 'nomad.updaterLock';
+const UPDATER_LOCK_TTL_MS = 15 * 60_000;
 
 /**
  * Automatic job updater. It runs inside the Node.js server: shortly after
@@ -66,6 +70,45 @@ export function isUpdateDue(lastFinishedAt: Date | string | null | undefined, no
   return now - time >= intervalMs;
 }
 
+/**
+ * Database lock shared by all app instances. One updater run holds the lock until
+ * it finishes or until the lease expires, so two servers do not sync at once.
+ * The insert and takeover are one atomic statement: a live lock is not replaced.
+ */
+export async function acquireUpdaterLock(owner: string, nowMs = Date.now()): Promise<boolean> {
+  const db = await getDb();
+  const value = { owner, acquiredAt: nowMs, expiresAt: nowMs + UPDATER_LOCK_TTL_MS };
+  const result = await db.execute(sql`
+    insert into platform_settings (key, value, updated_at)
+    values (${UPDATER_LOCK_KEY}, ${JSON.stringify(value)}::jsonb, now())
+    on conflict (key) do update
+      set value = excluded.value, updated_at = now()
+      where coalesce((platform_settings.value ->> 'expiresAt')::bigint, 0) < ${nowMs}
+    returning key
+  `);
+  const rows = Array.isArray(result) ? result : ((result as unknown as { rows?: unknown[] }).rows ?? []);
+  return rows.length > 0;
+}
+
+/** Release the updater lock only when this owner still holds it. */
+export async function releaseUpdaterLock(owner: string): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.delete(platformSettings).where(and(eq(platformSettings.key, UPDATER_LOCK_KEY), sql`${platformSettings.value} ->> 'owner' = ${owner}`));
+  } catch (error) {
+    console.error('[updater] could not release lock', error);
+  }
+}
+
+export async function getUpdaterLock(): Promise<{ owner: string; acquiredAt: number; expiresAt: number } | null> {
+  const db = await getDb();
+  const rows = await db.select().from(platformSettings).where(eq(platformSettings.key, UPDATER_LOCK_KEY)).limit(1);
+  const value = rows[0]?.value as Partial<{ owner: string; acquiredAt: number; expiresAt: number }> | undefined;
+  if (!value || typeof value.owner !== 'string' || typeof value.expiresAt !== 'number') return null;
+  if (value.expiresAt <= Date.now()) return null;
+  return { owner: value.owner, acquiredAt: typeof value.acquiredAt === 'number' ? value.acquiredAt : 0, expiresAt: value.expiresAt };
+}
+
 export async function getLastDiscoveryFinishedAt(): Promise<Date | null> {
   const db = await getDb();
   const rows = await db
@@ -83,7 +126,11 @@ export async function runAutoUpdate(options?: { force?: boolean }): Promise<{ ra
   if (s.running) return { ran: false, reason: 'already_running' };
   if (!options?.force && !updaterEnabled()) return { ran: false, reason: 'disabled' };
   s.running = true;
+  const owner = `${process.pid}-${randomUUID()}`;
+  let locked = false;
   try {
+    locked = await acquireUpdaterLock(owner);
+    if (!locked) return { ran: false, reason: 'locked' };
     if (!options?.force) {
       const last = await getLastDiscoveryFinishedAt();
       if (!isUpdateDue(last)) return { ran: false, reason: 'not_due' };
@@ -110,6 +157,7 @@ export async function runAutoUpdate(options?: { force?: boolean }): Promise<{ ra
     console.error('[updater] automatic job update failed', message);
     return { ran: false, reason: 'error' };
   } finally {
+    if (locked) await releaseUpdaterLock(owner);
     s.running = false;
   }
 }
@@ -147,3 +195,5 @@ export function getUpdaterStatus(): UpdaterState & { enabled: boolean; started: 
   const s = store();
   return { ...s.state, started: s.started, running: s.running, enabled: updaterEnabled(), intervalMinutes: updaterIntervalMinutes() };
 }
+
+export { UPDATER_LOCK_KEY, UPDATER_LOCK_TTL_MS };

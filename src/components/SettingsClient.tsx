@@ -87,6 +87,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
   const [interviews, setInterviews] = useState(n.interviews);
   const [messages, setMessages] = useState(n.messages);
   const [industryUpdates, setIndustryUpdates] = useState(n.industryUpdates);
+  const [remoteDigest, setRemoteDigest] = useState(n.remoteDigest !== false);
   const [emailEnabled, setEmailEnabled] = useState(n.email);
   const [pushEnabled, setPushEnabled] = useState(n.push);
 
@@ -149,7 +150,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
   }
 
   async function saveNotifications() {
-    await patchProfile({ settings: { notifications: { frequency, newMatches, savedSearches: savedSearchAlerts, jobUpdates, deadlines, interviews, messages, industryUpdates, email: emailEnabled, push: pushEnabled } } }, 'Notification preferences saved.');
+    await patchProfile({ settings: { notifications: { frequency, newMatches, savedSearches: savedSearchAlerts, jobUpdates, deadlines, interviews, messages, industryUpdates, remoteDigest, email: emailEnabled, push: pushEnabled } } }, 'Notification preferences saved.');
   }
 
   async function savePrivacy() {
@@ -371,6 +372,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
             <div className="mt-2 divide-y divide-line">
               <Toggle checked={newMatches} onChange={setNewMatches} label="New job matches" description="When new listings fit your profile well." />
               <Toggle checked={savedSearchAlerts} onChange={setSavedSearchAlerts} label="Saved search alerts" description="When newly discovered jobs match a search you saved." />
+              <Toggle checked={remoteDigest} onChange={setRemoteDigest} label="Weekly remote digest" description="A weekly email of new remote jobs that match your remote alerts. It needs email notifications turned on." />
               <Toggle checked={jobUpdates} onChange={setJobUpdates} label="Saved job updates" description="When a saved or applied-to listing changes or closes." />
               <Toggle checked={deadlines} onChange={setDeadlines} label="Application reminders" description="Follow-up reminders and approaching interview dates." />
               <Toggle checked={interviews} onChange={setInterviews} label="Interview reminders" description="Nudges before scheduled interviews." />

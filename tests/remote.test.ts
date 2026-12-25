@@ -16,8 +16,8 @@ import {
 import { buildDedupeKey, companyKey, companySlug, hasSameSourceDuplicates, pickCrossSourcePrimary } from '../src/lib/company';
 import { normalizeJob } from '../src/lib/jobs/normalize';
 import { scoreJob } from '../src/lib/jobs/match';
-import { jobReportSchema, normalizeProfile } from '../src/lib/schemas';
-import { buildWeeklyRemoteDigest } from '../src/lib/nomad-digest';
+import { jobReportSchema, normalizeProfile, normalizeSettings } from '../src/lib/schemas';
+import { buildWeeklyRemoteDigest, createDigestUnsubscribeToken, verifyDigestUnsubscribeToken } from '../src/lib/nomad-digest';
 import { isUpdateDue } from '../src/lib/jobs/updater';
 import { describeSavedSearch, normalizeSavedSearchParams } from '../src/lib/saved-searches';
 import { parseRemoteOkJobs } from '../src/lib/jobs/adapters/remoteok';
@@ -425,6 +425,76 @@ test('work-from and time zone filters round-trip and saved alerts describe them'
   assert.equal(invalid.workFrom, '');
   assert.equal(invalid.timeZone, '');
   assert.equal(jobReportSchema.safeParse({ reason: 'REMOTE_LABEL', details: 'Suggested label: Worldwide.' }).success, true);
+});
+
+test('weekly remote digest adds pay notes, top companies, HTML, and a signed unsubscribe link', () => {
+  const unsubscribeUrl = 'https://jobvanta.test/api/nomad/digest/unsubscribe?token=abc';
+  const email = buildWeeklyRemoteDigest({
+    userName: 'Sam <script>',
+    appUrl: 'https://jobvanta.test',
+    unsubscribeUrl,
+    topCompanies: [
+      { name: 'Acme', count: 3 },
+      { name: 'Beta & Co', count: 1 },
+    ],
+    jobs: [
+      {
+        id: 'job-1',
+        title: 'Support Specialist',
+        companyName: 'Acme',
+        location: 'Worldwide',
+        remoteScope: 'WORLDWIDE',
+        sourceName: 'Remote OK',
+        discoveredAt: '2026-12-20T00:00:00.000Z',
+        salaryMin: 60000,
+        salaryMax: 80000,
+        salaryCurrency: 'USD',
+        salaryPeriod: 'YEAR',
+      },
+      {
+        id: 'job-2',
+        title: 'Developer',
+        companyName: 'Beta & Co',
+        location: 'Remote',
+        remoteScope: 'UNKNOWN',
+        sourceName: 'Himalayas',
+        discoveredAt: '2026-12-21T00:00:00.000Z',
+      },
+    ],
+  });
+  assert.ok(email.text.includes('Pay stated: $60,000 – $80,000/yr'));
+  assert.ok(email.text.includes('Top remote-hiring companies this week:'));
+  assert.ok(email.text.includes('Acme (3 new remote roles)'));
+  assert.ok(email.text.includes('Beta & Co (1 new remote role)'));
+  assert.ok(email.text.includes(unsubscribeUrl));
+  assert.ok(email.html.includes('<!doctype html>'));
+  assert.ok(email.html.includes('Pay stated: $60,000 – $80,000/yr'));
+  assert.ok(email.html.includes('Top remote-hiring companies this week'));
+  assert.ok(email.html.includes('Acme <span style="color:#64748b">(3)</span>'));
+  assert.ok(email.html.includes('Beta &amp; Co'));
+  assert.ok(email.html.includes('href="https://jobvanta.test/jobs/job-1"'));
+  assert.ok(email.html.includes(unsubscribeUrl));
+  assert.ok(!email.html.includes('<script>'));
+  assert.ok(email.html.includes('Sam &lt;script&gt;'));
+});
+
+test('digest unsubscribe token verifies the user and rejects tampering', () => {
+  const userId = '123e4567-e89b-12d3-a456-426614174000';
+  const token = createDigestUnsubscribeToken(userId);
+  assert.equal(verifyDigestUnsubscribeToken(token), userId);
+  assert.equal(verifyDigestUnsubscribeToken(''), null);
+  assert.equal(verifyDigestUnsubscribeToken('not-a-token'), null);
+  assert.equal(verifyDigestUnsubscribeToken(`${userId}.wrong`), null);
+  const otherUser = '123e4567-e89b-12d3-a456-426614174001';
+  assert.equal(verifyDigestUnsubscribeToken(`${otherUser}.${token.split('.')[1]}`), null);
+});
+
+test('notification settings default the weekly remote digest on and keep it off', () => {
+  const defaults = normalizeSettings({});
+  assert.equal(defaults.notifications.remoteDigest, true);
+  const off = normalizeSettings({ notifications: { remoteDigest: false } });
+  assert.equal(off.notifications.remoteDigest, false);
+  assert.equal(off.notifications.email, true);
 });
 
 test('weekly remote digest email lists real jobs and settings links', () => {

@@ -345,6 +345,12 @@ export function NomadCenter({
             <span>Automatic updater adds new jobs when feeds change</span>
             <span>·</span>
             <Link href="/nomad/weekly" className="font-bold text-brand hover:underline">New remote jobs this week →</Link>
+            {signedIn && (
+              <>
+                <span>·</span>
+                <Link href="/nomad/following" className="font-bold text-brand hover:underline">Followed companies →</Link>
+              </>
+            )}
           </p>
         </div>
       </section>
@@ -879,6 +885,11 @@ export function NomadCenter({
             <p className="font-display text-sm font-bold text-ink">Nomad toolkit</p>
             <div className="mt-2 space-y-1.5 text-xs">
               <Link href="/nomad/weekly" className="block font-semibold text-brand hover:underline">New remote jobs this week →</Link>
+              {signedIn ? (
+                <Link href="/nomad/following" className="block font-semibold text-brand hover:underline">Followed companies →</Link>
+              ) : (
+                <Link href={loginHref} className="block font-semibold text-brand hover:underline">Sign in to follow companies →</Link>
+              )}
               <a href="#nomad-pay" className="block font-semibold text-brand hover:underline">Remote pay insights →</a>
               <Link href="/insights" className="block font-semibold text-brand hover:underline">Pay insights →</Link>
               <Link href="/applications" className="block font-semibold text-brand hover:underline">Track applications →</Link>
