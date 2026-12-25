@@ -1,0 +1,323 @@
+export type Role = 'USER' | 'EMPLOYER' | 'ADMIN';
+
+export type EmploymentType =
+  | 'FULL_TIME'
+  | 'PART_TIME'
+  | 'CONTRACT'
+  | 'FREELANCE'
+  | 'INTERNSHIP'
+  | 'APPRENTICESHIP'
+  | 'TEMPORARY'
+  | 'VOLUNTEER'
+  | 'OTHER';
+
+export type ExperienceLevel =
+  | 'ENTRY'
+  | 'MID'
+  | 'SENIOR'
+  | 'LEAD'
+  | 'EXECUTIVE'
+  | 'INTERNSHIP'
+  | 'APPRENTICESHIP'
+  | 'UNKNOWN';
+
+export type WorkplaceType = 'REMOTE' | 'HYBRID' | 'ONSITE' | 'UNKNOWN';
+
+export type EducationLevel =
+  | 'NONE'
+  | 'HIGH_SCHOOL'
+  | 'ASSOCIATE'
+  | 'BACHELOR'
+  | 'MASTER'
+  | 'DOCTORATE'
+  | 'UNKNOWN';
+
+export type ApplicationStatus =
+  | 'SAVED'
+  | 'PLANNING'
+  | 'APPLIED'
+  | 'INTERVIEW_SCHEDULED'
+  | 'INTERVIEW_COMPLETED'
+  | 'OFFER'
+  | 'REJECTED'
+  | 'HIRED';
+
+export const APPLICATION_STATUSES: ApplicationStatus[] = [
+  'SAVED',
+  'PLANNING',
+  'APPLIED',
+  'INTERVIEW_SCHEDULED',
+  'INTERVIEW_COMPLETED',
+  'OFFER',
+  'REJECTED',
+  'HIRED',
+];
+
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  SAVED: 'Saved',
+  PLANNING: 'Planning to Apply',
+  APPLIED: 'Applied',
+  INTERVIEW_SCHEDULED: 'Interview Scheduled',
+  INTERVIEW_COMPLETED: 'Interview Completed',
+  OFFER: 'Offer Received',
+  REJECTED: 'Rejected',
+  HIRED: 'Hired',
+};
+
+export interface EducationEntry {
+  degree: string;
+  field?: string;
+  institution: string;
+  location?: string;
+  year?: string;
+}
+
+export interface ExperienceEntry {
+  title: string;
+  company: string;
+  location?: string;
+  startDate?: string;
+  endDate?: string;
+  current?: boolean;
+  description?: string;
+}
+
+export interface CareerPath {
+  title: string;
+  reason: string;
+  fit: number;
+}
+
+export interface ParsedResume {
+  name?: string;
+  email?: string;
+  phone?: string;
+  location?: string;
+  linkedin?: string;
+  website?: string;
+  summary?: string;
+  skills: string[];
+  technicalSkills: string[];
+  professionalSkills: string[];
+  transferableSkills: string[];
+  experience: ExperienceEntry[];
+  education: EducationEntry[];
+  certifications: string[];
+  languages: string[];
+  careerPaths: CareerPath[];
+  yearsExperience: number;
+  highestEducation: EducationLevel;
+  atsScore: number;
+  atsNotes: string[];
+  parseMethod?: string;
+}
+
+export interface NotificationSettings {
+  frequency: 'INSTANT' | 'DAILY' | 'WEEKLY';
+  newMatches: boolean;
+  jobUpdates: boolean;
+  deadlines: boolean;
+  interviews: boolean;
+  messages: boolean;
+  industryUpdates: boolean;
+  email: boolean;
+  push: boolean;
+}
+
+export interface UserSettings {
+  notifications: NotificationSettings;
+  theme?: 'light' | 'dark' | 'system';
+  digestSentAt?: string;
+}
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  frequency: 'INSTANT',
+  newMatches: true,
+  jobUpdates: true,
+  deadlines: true,
+  interviews: true,
+  messages: true,
+  industryUpdates: true,
+  email: true,
+  push: true,
+};
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  notifications: DEFAULT_NOTIFICATION_SETTINGS,
+};
+
+export interface UserProfile {
+  skills: string[];
+  technicalSkills: string[];
+  professionalSkills: string[];
+  transferableSkills: string[];
+  education: EducationEntry[];
+  experience: ExperienceEntry[];
+  certifications: string[];
+  languages: string[];
+  careerPaths: CareerPath[];
+  summary: string;
+  yearsExperience: number;
+  highestEducation: EducationLevel;
+  desiredTitle: string;
+  desiredSalaryMin: number | null;
+  desiredSalaryCurrency: string;
+  desiredSalaryPeriod: 'YEAR' | 'HOUR';
+  preferredLocations: string[];
+  workPreference: 'ANY' | 'REMOTE' | 'HYBRID' | 'ONSITE';
+  employmentTypes: EmploymentType[];
+  industries: string[];
+  openToWork: boolean;
+  searchable: boolean;
+  resumeVisibleToEmployers: boolean;
+}
+
+export const EMPTY_PROFILE: UserProfile = {
+  skills: [],
+  technicalSkills: [],
+  professionalSkills: [],
+  transferableSkills: [],
+  education: [],
+  experience: [],
+  certifications: [],
+  languages: [],
+  careerPaths: [],
+  summary: '',
+  yearsExperience: 0,
+  highestEducation: 'UNKNOWN',
+  desiredTitle: '',
+  desiredSalaryMin: null,
+  desiredSalaryCurrency: 'USD',
+  desiredSalaryPeriod: 'YEAR',
+  preferredLocations: [],
+  workPreference: 'ANY',
+  employmentTypes: [],
+  industries: [],
+  openToWork: true,
+  searchable: false,
+  resumeVisibleToEmployers: false,
+};
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  plan: string;
+  headline: string;
+  location: string;
+  phone: string;
+  avatarUrl: string | null;
+  profile: UserProfile;
+  settings: UserSettings;
+  onboarded: boolean;
+  createdAt: string;
+}
+
+export interface JobRecord {
+  id: string;
+  source: string;
+  sourceId: string;
+  sourceName: string;
+  sourceUrl: string;
+  applicationUrl: string;
+  title: string;
+  companyName: string;
+  companyLogo: string | null;
+  description: string;
+  location: string;
+  isRemote: boolean;
+  workplaceType: WorkplaceType;
+  employmentType: EmploymentType;
+  experienceLevel: ExperienceLevel;
+  educationRequirement: EducationLevel;
+  minYears: number;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: string | null;
+  salaryRaw: string | null;
+  salaryAnnualUsdMin: number | null;
+  salaryAnnualUsdMax: number | null;
+  skillsRequired: string[];
+  skillsPreferred: string[];
+  requirements: string[];
+  benefits: string[];
+  industry: string;
+  category: string;
+  tags: string[];
+  postedAt: string | null;
+  expiresAt: string | null;
+  discoveredAt: string;
+  lastSeenAt: string;
+  isActive: boolean;
+  status: string;
+  employerId: string | null;
+  fingerprint: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MatchBreakdown {
+  skills: number;
+  experience: number;
+  education: number;
+  certifications: number;
+  location: number;
+  salary: number;
+  preferences: number;
+  title: number;
+}
+
+export interface JobMatch {
+  score: number;
+  breakdown: MatchBreakdown;
+  matchedSkills: string[];
+  missingSkills: string[];
+  metRequirements: string[];
+  missingRequirements: string[];
+  reasons: string[];
+  missingPreferred: string[];
+}
+
+export interface JobWithMatch extends JobRecord {
+  match?: JobMatch | null;
+  saved?: boolean;
+  applicationStatus?: ApplicationStatus | null;
+}
+
+export interface NormalizedJob {
+  source: string;
+  sourceName: string;
+  sourceId: string;
+  sourceUrl: string;
+  applicationUrl: string;
+  title: string;
+  companyName: string;
+  companyLogo?: string | null;
+  description: string;
+  location: string;
+  isRemote: boolean;
+  workplaceType: WorkplaceType;
+  employmentType: EmploymentType;
+  experienceLevel: ExperienceLevel;
+  educationRequirement: EducationLevel;
+  minYears: number;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryCurrency?: string | null;
+  salaryPeriod?: string | null;
+  salaryRaw?: string | null;
+  salaryAnnualUsdMin?: number | null;
+  salaryAnnualUsdMax?: number | null;
+  skillsRequired: string[];
+  skillsPreferred: string[];
+  requirements: string[];
+  benefits: string[];
+  industry: string;
+  category: string;
+  tags: string[];
+  postedAt?: Date | null;
+  expiresAt?: Date | null;
+  fingerprint: string;
+}
