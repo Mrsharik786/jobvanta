@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Bell, Bookmark, Bot, BriefcaseBusiness, Building2, CheckCheck, ClipboardList, Compass, FileText, GraduationCap, Home, Loader2, LogOut, MailCheck, Menu, Settings, ShieldCheck, Sparkles, TrendingUp, X,
+  Bell, Bookmark, Bot, BriefcaseBusiness, Building2, CheckCheck, ClipboardList, Compass, FileText, Globe, GraduationCap, Home, Loader2, LogOut, MailCheck, Menu, Settings, ShieldCheck, Sparkles, TrendingUp, X,
 } from 'lucide-react';
 import type { PublicUser } from '@/lib/types';
 import { cn, initials, timeAgo } from '@/lib/utils';
@@ -22,6 +22,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: '/home', label: 'Home', icon: Home },
   { href: '/jobs', label: 'Discover Jobs', icon: Compass },
+  { href: '/nomad', label: 'Nomad Center', icon: Globe },
   { href: '/searches', label: 'Saved Searches', icon: Bookmark },
   { href: '/matches', label: 'My Matches', icon: Sparkles },
   { href: '/skills', label: 'Skill Plan', icon: GraduationCap },

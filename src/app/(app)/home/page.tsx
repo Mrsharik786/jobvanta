@@ -121,7 +121,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section className="mb-8" aria-label="Job feeds">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-base font-bold tracking-tight text-ink">Explore your job feeds</h2>
-          <Link href="/jobs" className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline">Advanced search <ArrowRight size={13} /></Link>
+          <div className="flex items-center gap-4">
+            <Link href="/nomad" className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-300">Nomad Center <ArrowRight size={13} /></Link>
+            <Link href="/jobs" className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline">Advanced search <ArrowRight size={13} /></Link>
+          </div>
         </div>
         <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-4 xl:grid-cols-6">
           {CATEGORIES.map((c) => {

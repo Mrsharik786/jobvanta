@@ -67,4 +67,5 @@ export function invalidateSearchCache(): void {
   cacheDeletePrefix('jobs:');
   cacheDeletePrefix('feed:');
   cacheDeletePrefix('facets:');
+  cacheDeletePrefix('nomad:');
 }
