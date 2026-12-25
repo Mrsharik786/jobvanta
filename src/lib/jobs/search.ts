@@ -123,7 +123,8 @@ export function parseJobQuery(sp: URLSearchParams): JobSearchParams {
   const category = sp.get('category') as FeedCategoryId | null;
   const workplace = sp.get('workplace') || '';
   const workFromRaw = (sp.get('workFrom') || '').trim().toLowerCase();
-  const tzRaw = (sp.get('tz') || '').trim();
+  // A manually typed "?tz=UTC+2" decodes "+" as a space. Accept that form too.
+  const tzRaw = (sp.get('tz') || '').trim().replace(/ /g, '+');
   return {
     q: (sp.get('q') || '').trim().slice(0, 120),
     location: (sp.get('location') || '').trim().slice(0, 100),

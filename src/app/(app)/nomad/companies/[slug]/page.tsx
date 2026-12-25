@@ -39,7 +39,10 @@ export default async function NomadCompanyPage({ params }: { params: Promise<{ s
 
   const followed = user ? (await followedCompanyKeys(user.id)).includes(companyKey(data.name)) : false;
   const loginHref = `/login?next=${encodeURIComponent(`/nomad/companies/${data.slug}`)}`;
-  const filterHref = `/nomad?company=${encodeURIComponent(data.name)}`;
+  // Use the shortest matched name so the filter also finds longer variants
+  // such as "Acme" and "Acme Inc" or "Acme.com" on the same page.
+  const filterName = [...data.companyNames].sort((a, b) => a.length - b.length || a.localeCompare(b))[0] ?? data.name;
+  const filterHref = `/nomad?company=${encodeURIComponent(filterName)}`;
   const payCoverage = data.remoteCount > 0 ? Math.round((data.withPay / data.remoteCount) * 100) : 0;
   const median =
     data.medianMin != null && data.medianMax != null

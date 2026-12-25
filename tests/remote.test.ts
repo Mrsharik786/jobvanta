@@ -13,7 +13,7 @@ import {
   isValidRemoteRegion,
   isValidRemoteTimeZone,
 } from '../src/lib/remote-prefs';
-import { buildDedupeKey, companyKey, companySlug } from '../src/lib/company';
+import { buildDedupeKey, companyKey, companySlug, hasSameSourceDuplicates, pickCrossSourcePrimary } from '../src/lib/company';
 import { normalizeJob } from '../src/lib/jobs/normalize';
 import { scoreJob } from '../src/lib/jobs/match';
 import { jobReportSchema, normalizeProfile } from '../src/lib/schemas';
@@ -374,6 +374,19 @@ test('duplicate key merges cross-source wording but keeps different roles apart'
   assert.notEqual(buildDedupeKey('Acme', 'Senior Developer', 'Remote'), buildDedupeKey('Acme', 'Developer', 'Remote'));
   assert.equal(companyKey('Teleperformance.com'), 'teleperformance');
   assert.equal(companySlug('Acme, Inc.'), 'acme');
+
+  // Remote words must not erase a named country or region from the key.
+  assert.equal(buildDedupeKey('Acme', 'Support', 'Remote - US'), buildDedupeKey('Acme', 'Support', 'US Only'));
+  assert.equal(buildDedupeKey('Acme', 'Support', 'US Remote'), buildDedupeKey('Acme', 'Support', 'Remote - US'));
+  assert.notEqual(buildDedupeKey('Linear', 'Product Designer', 'Remote - US'), buildDedupeKey('Linear', 'Product Designer', 'Remote - Europe'));
+  assert.notEqual(buildDedupeKey('Linear', 'Product Designer', 'Remote - EMEA'), buildDedupeKey('Linear', 'Product Designer', 'Remote - APAC'));
+  assert.equal(buildDedupeKey('Acme', 'Support', 'Remote'), buildDedupeKey('Acme', 'Support', 'Work from anywhere'));
+
+  // Only copies from another source can hide a listing as a duplicate.
+  assert.equal(pickCrossSourcePrimary([{ source: 'remoteok' }], 'remoteok'), null);
+  assert.deepEqual(pickCrossSourcePrimary([{ source: 'remoteok' }, { source: 'himalayas' }], 'remoteok'), { source: 'himalayas' });
+  assert.equal(hasSameSourceDuplicates(['remoteok', 'himalayas']), false);
+  assert.equal(hasSameSourceDuplicates(['remoteok', 'himalayas', 'remoteok']), true);
 });
 
 test('work-from and time zone filters round-trip and saved alerts describe them', () => {
@@ -388,6 +401,9 @@ test('work-from and time zone filters round-trip and saved alerts describe them'
   const parsed = nomadFiltersFromQuery(new URLSearchParams('workFrom=fr&tz=UTC%2B2'));
   assert.equal(parsed.workFrom, 'fr');
   assert.equal(parsed.timeZone, 'UTC+2');
+  // A hand-typed URL turns "+" into a space. Accept it.
+  const typed = nomadFiltersFromQuery(new URLSearchParams('tz=UTC+2'));
+  assert.equal(typed.timeZone, 'UTC+2');
   const back = nomadFiltersFromQuery(new URLSearchParams(nomadQueryString(parsed)));
   assert.equal(back.workFrom, 'fr');
   assert.equal(back.timeZone, 'UTC+2');

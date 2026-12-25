@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, Check, Loader2 } from 'lucide-react';
+import { companyKey } from '@/lib/company';
 import { cn } from '@/lib/utils';
+
+const FOLLOW_EVENT = 'jobvanta:company-follow';
 
 /**
  * Follow or unfollow a remote-hiring company. New remote listings from a
@@ -25,9 +28,25 @@ export function FollowCompanyButton({
   loginHref?: string;
 }) {
   const router = useRouter();
+  const key = companyKey(companyName);
   const [followed, setFollowed] = useState(initialFollowed);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setFollowed(initialFollowed);
+  }, [initialFollowed]);
+
+  // The same company can show more than one follow button on a page (for
+  // example, the header and sidebar of a company profile). Keep them in sync.
+  useEffect(() => {
+    function onFollowChange(event: Event) {
+      const detail = (event as CustomEvent<{ key: string; followed: boolean }>).detail;
+      if (detail && detail.key === key) setFollowed(detail.followed);
+    }
+    window.addEventListener(FOLLOW_EVENT, onFollowChange);
+    return () => window.removeEventListener(FOLLOW_EVENT, onFollowChange);
+  }, [key]);
 
   const baseClass = compact
     ? 'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-line bg-card transition-colors disabled:opacity-60'
@@ -63,7 +82,9 @@ export function FollowCompanyButton({
         return;
       }
       if (!res.ok) throw new Error(data?.error || 'Could not update follow.');
-      setFollowed(!followed);
+      const next = !followed;
+      setFollowed(next);
+      window.dispatchEvent(new CustomEvent(FOLLOW_EVENT, { detail: { key, followed: next } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update follow.');
     } finally {

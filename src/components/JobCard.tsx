@@ -16,7 +16,7 @@ export function JobCard({ job, compact = false, workFrom = '' }: { job: JobWithM
   const isRemote = job.isRemote || job.workplaceType === 'REMOTE';
   const scopeEvidence = isRemote ? explainRemoteScope(job) : null;
   const workFit = isRemote && workFrom ? remoteWorkFit(job, workFrom) : null;
-  const tzHints = isRemote ? detectTimeZoneHints(`${job.title}\n${job.description || ''}`) : [];
+  const tzHints = isRemote ? detectTimeZoneHints(`${job.title}\n${job.location || ''}\n${job.description || ''}`) : [];
   const ageMs = Date.now() - new Date(job.discoveredAt).getTime();
   const isNew = ageMs >= 0 && ageMs <= 86400000;
   const closesMs = job.expiresAt ? new Date(job.expiresAt).getTime() - Date.now() : null;

@@ -152,6 +152,12 @@ export async function sendWeeklyRemoteDigest(options?: { force?: boolean; now?: 
     if (ok) sent += 1;
   }
 
+  // If every delivery failed, do not record the week as sent. The next cron
+  // run should try again. If nobody had matching jobs, record it as usual.
+  if (recipients > 0 && sent === 0) {
+    return { sent: 0, recipients, skipped: 'send_failed' };
+  }
+
   await markSent();
   return { sent, recipients, skipped: null };
 }

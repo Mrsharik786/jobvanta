@@ -5,7 +5,7 @@ import { invalidateSearchCache } from '@/lib/cache';
 import { notifyCompanyFollowers, notifyJobClosed, notifySavedJobUpdated, notifySavedSearchMatches, notifyUsersAboutNewJobs } from '@/lib/notifications';
 import { JOB_ADAPTERS, getAdapter } from './adapters';
 import { isValidHttpUrl } from './normalize';
-import { buildDedupeKey } from '@/lib/company';
+import { buildDedupeKey, hasSameSourceDuplicates, pickCrossSourcePrimary } from '@/lib/company';
 import type { NormalizedJob } from '@/lib/types';
 
 export interface DiscoverySourceResult {
@@ -69,7 +69,7 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
     .from(jobs);
   const sameSource = new Map<string, ExistingJob>();
   const fingerprints = new Map<string, ExistingJob>();
-  const primaryByDedupe = new Map<string, ExistingJob>();
+  const primaryByDedupe = new Map<string, ExistingJob[]>();
   for (const rawRow of existingAll) {
     const key = buildDedupeKey(rawRow.companyName, rawRow.title, rawRow.location);
     const row: ExistingJob = { ...rawRow, dedupeKey: rawRow.dedupeKey || key };
@@ -77,7 +77,9 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
     // Only live listings block a duplicate.
     if (row.status === 'ACTIVE' || row.status === 'PENDING') {
       fingerprints.set(row.fingerprint, row);
-      if (!primaryByDedupe.has(key)) primaryByDedupe.set(key, row);
+      const list = primaryByDedupe.get(key) ?? [];
+      list.push(row);
+      primaryByDedupe.set(key, list);
     }
   }
 
@@ -161,11 +163,13 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
       continue;
     }
 
-    // Find a live listing that already represents this role. A matching dedupe
-    // key catches cross-source copies (Remote OK + Himalayas + company site);
-    // the older fingerprint check remains as a fallback.
-    const keyPrimary = primaryByDedupe.get(dedupeKey);
-    const fpPrimary = fingerprints.get(normalized.fingerprint);
+    // Find a live listing from another source that represents this role. A
+    // matching dedupe key catches cross-source copies (Remote OK + Himalayas +
+    // company site). Two listings from the same source are separate postings,
+    // even when the company, title, and location are the same.
+    const keyPrimary = pickCrossSourcePrimary(primaryByDedupe.get(dedupeKey) ?? [], normalized.source);
+    const fpMatch = fingerprints.get(normalized.fingerprint);
+    const fpPrimary = fpMatch && fpMatch.source !== normalized.source ? fpMatch : null;
     const primary = keyPrimary ?? fpPrimary;
     const baseValues = {
       source: normalized.source,
@@ -208,11 +212,6 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
       dedupeKey,
     };
     if (primary) {
-      if (primary.source === normalized.source) {
-        // Same source reposted the role under a new id: keep the first record.
-        skipped += 1;
-        continue;
-      }
       // Cross-source copy: store it hidden and linked to the primary listing.
       await db
         .insert(jobs)
@@ -242,7 +241,9 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
         dedupeKey,
       };
       fingerprints.set(normalized.fingerprint, insertedRow);
-      primaryByDedupe.set(dedupeKey, insertedRow);
+      const list = primaryByDedupe.get(dedupeKey) ?? [];
+      list.push(insertedRow);
+      primaryByDedupe.set(dedupeKey, list);
     } else {
       skipped += 1;
     }
@@ -314,6 +315,9 @@ async function reconcileDuplicates(): Promise<{ demoted: number; promotedIds: st
   for (const list of groups.values()) {
     const active = list.filter((r) => r.status === 'ACTIVE');
     const liveDuplicates = list.filter((r) => r.status === 'DUPLICATE' && r.lastSeenAt.getTime() >= recentCutoff);
+    // One source can post two different roles with the same title and location.
+    // Keep every listing in that key group apart instead of hiding a real role.
+    if (hasSameSourceDuplicates(active.map((r) => r.source))) continue;
     let primary: ReconcileRow | null = null;
     if (active.length > 0) {
       primary = pickPrimary(active);

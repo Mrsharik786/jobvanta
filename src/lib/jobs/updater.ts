@@ -22,6 +22,7 @@ export interface UpdaterState {
 type UpdaterGlobal = typeof globalThis & {
   __jobvantaUpdater?: {
     started: boolean;
+    running: boolean;
     initialTimer: ReturnType<typeof setTimeout> | null;
     intervalTimer: ReturnType<typeof setInterval> | null;
     state: UpdaterState;
@@ -34,6 +35,7 @@ function store() {
   if (!g.__jobvantaUpdater) {
     g.__jobvantaUpdater = {
       started: false,
+      running: false,
       initialTimer: null,
       intervalTimer: null,
       state: { startedAt: null, lastTickAt: null, lastRunAt: null, lastInserted: null, lastError: null },
@@ -76,23 +78,39 @@ export async function getLastDiscoveryFinishedAt(): Promise<Date | null> {
 }
 
 export async function runAutoUpdate(options?: { force?: boolean }): Promise<{ ran: boolean; reason: string; summary?: DiscoverySummary }> {
-  const state = store().state;
+  const s = store();
+  const state = s.state;
+  if (s.running) return { ran: false, reason: 'already_running' };
+  if (!options?.force && !updaterEnabled()) return { ran: false, reason: 'disabled' };
+  s.running = true;
   try {
     if (!options?.force) {
-      if (!updaterEnabled()) return { ran: false, reason: 'disabled' };
       const last = await getLastDiscoveryFinishedAt();
       if (!isUpdateDue(last)) return { ran: false, reason: 'not_due' };
     }
     const summary = await runDiscovery({ source: 'all', trigger: 'auto' });
+    const failed = summary.results.filter((result) => result.status === 'FAILED');
+    const attempted = summary.results.filter((result) => result.status !== 'SKIPPED');
     state.lastRunAt = new Date().toISOString();
     state.lastInserted = summary.inserted;
-    state.lastError = null;
+    if (failed.length > 0) {
+      const detail = failed
+        .slice(0, 2)
+        .map((result) => `${result.source}: ${(result.error || 'failed').slice(0, 80)}`)
+        .join('; ');
+      const prefix = attempted.length === failed.length ? 'All sources failed' : `${failed.length} source${failed.length === 1 ? '' : 's'} failed`;
+      state.lastError = `${prefix} (${detail})`.slice(0, 300);
+    } else {
+      state.lastError = null;
+    }
     return { ran: true, reason: 'updated', summary };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     state.lastError = message.slice(0, 300);
     console.error('[updater] automatic job update failed', message);
     return { ran: false, reason: 'error' };
+  } finally {
+    s.running = false;
   }
 }
 
@@ -125,7 +143,7 @@ export function startAutoUpdater(): void {
   s.intervalTimer.unref?.();
 }
 
-export function getUpdaterStatus(): UpdaterState & { enabled: boolean; started: boolean; intervalMinutes: number } {
+export function getUpdaterStatus(): UpdaterState & { enabled: boolean; started: boolean; running: boolean; intervalMinutes: number } {
   const s = store();
-  return { ...s.state, started: s.started, enabled: updaterEnabled(), intervalMinutes: updaterIntervalMinutes() };
+  return { ...s.state, started: s.started, running: s.running, enabled: updaterEnabled(), intervalMinutes: updaterIntervalMinutes() };
 }

@@ -325,7 +325,7 @@ export function scoreJob(profile: UserProfile, job: JobRecord): JobMatch | null 
   const loc = locationScore(profile, job);
   if (loc.reason) reasons.push(loc.reason);
   if ((job.isRemote || job.workplaceType === 'REMOTE') && profile.remoteTimeZone) {
-    const zones = detectTimeZoneHints(`${job.location} ${job.description}`);
+    const zones = detectTimeZoneHints(`${job.title} ${job.location} ${job.description}`);
     if (zones.length > 0) {
       reasons.push(`The listing mentions time zone references (${zones.join(', ')}). Check that the schedule fits your time zone preference (${profile.remoteTimeZone.replace('-', '−')}).`);
     }

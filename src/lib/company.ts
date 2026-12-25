@@ -31,8 +31,18 @@ function titleForKey(title: string): string {
 }
 
 function locationBucket(location: string): string {
-  const loc = (location || '').toLowerCase().trim();
-  if (!loc || /\b(remote|worldwide|anywhere|global|globally|all locations|location not specified|international|flexible)\b/.test(loc)) return 'anywhere';
+  const raw = (location || '').toLowerCase().trim();
+  if (!raw) return 'anywhere';
+  // Remove remote wording first, so "Remote - US" and "US Remote" keep their
+  // country bucket instead of collapsing into "anywhere".
+  const loc = raw
+    .replace(/\bremote[- ]first\b/g, ' ')
+    .replace(/\b(?:fully\s+)?remote\b/g, ' ')
+    .replace(/\bwork from (?:home|anywhere)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!loc || /^[-–—,()/&|]+$/.test(loc)) return 'anywhere';
+  if (/\b(anywhere|worldwide|globally|global|all locations|all countries|everywhere|location not specified|international|flexible)\b/.test(loc)) return 'anywhere';
   // Country aliases that also live in the region patterns (US Only, UK, Canada,
   // Australia, India) map to the same bucket as their full country name.
   for (const code of ['us', 'ca', 'uk', 'au', 'in']) {
@@ -42,6 +52,8 @@ function locationBucket(location: string): string {
       return `country:${code}`;
     }
   }
+  // A bare "US" (from "US Remote") also means the United States.
+  if (/(^|[^a-z0-9])us([^a-z0-9]|$)/.test(loc)) return 'country:us';
   for (const country of COUNTRY_OPTIONS) {
     if (new RegExp(country.pattern, 'i').test(loc)) return `country:${country.value}`;
   }
@@ -50,7 +62,26 @@ function locationBucket(location: string): string {
     if (new RegExp(pattern, 'i').test(loc)) return `region:${key}`;
   }
   const city = loc.split(',')[0] ?? '';
-  return `place:${city.replace(/[^a-z0-9]+/g, ' ').trim()}`;
+  const place = city.replace(/[^a-z0-9]+/g, ' ').trim();
+  return place ? `place:${place}` : 'anywhere';
+}
+
+/** Pick the first live listing from a different source. Same-source listings stay separate. */
+export function pickCrossSourcePrimary<T extends { source: string }>(rows: readonly T[], source: string): T | null {
+  for (const row of rows) {
+    if (row.source !== source) return row;
+  }
+  return null;
+}
+
+/** True when one source has two or more live listings with the same key. Keep them apart. */
+export function hasSameSourceDuplicates(sources: readonly string[]): boolean {
+  const seen = new Set<string>();
+  for (const source of sources) {
+    if (seen.has(source)) return true;
+    seen.add(source);
+  }
+  return false;
 }
 
 /**
