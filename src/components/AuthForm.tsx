@@ -7,7 +7,7 @@ import { ArrowRight, Building2, Eye, EyeOff, Loader2, Mail, UserRound } from 'lu
 import { Alert } from './ui';
 import { cn } from '@/lib/utils';
 
-export function AuthForm({ mode, initialRole = 'USER' }: { mode: 'login' | 'register'; initialRole?: 'USER' | 'EMPLOYER' }) {
+export function AuthForm({ mode, initialRole = 'USER', nextPath }: { mode: 'login' | 'register'; initialRole?: 'USER' | 'EMPLOYER'; nextPath?: string }) {
   const router = useRouter();
   const isRegister = mode === 'register';
   const [role, setRole] = useState<'USER' | 'EMPLOYER'>(initialRole);
@@ -43,7 +43,7 @@ export function AuthForm({ mode, initialRole = 'USER' }: { mode: 'login' | 'regi
         return;
       }
       const userRole = data?.user?.role ?? role;
-      const target = userRole === 'ADMIN' ? '/admin' : userRole === 'EMPLOYER' ? '/employer' : isRegister ? '/resume?welcome=1' : '/home';
+      const target = userRole === 'ADMIN' ? '/admin' : userRole === 'EMPLOYER' ? '/employer' : nextPath && !isRegister && nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : isRegister ? '/resume?welcome=1' : '/home';
       router.push(target);
       router.refresh();
     } catch {

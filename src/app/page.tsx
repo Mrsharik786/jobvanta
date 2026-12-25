@@ -208,7 +208,7 @@ export default async function LandingPage() {
             </div>
             <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
               <Link href="/register" className="btn btn-primary btn-lg">Create your free account <ArrowRight size={18} /></Link>
-              <Link href="/jobs" className="btn btn-secondary btn-lg">Browse jobs first</Link>
+              <Link href="/login?next=/jobs" className="btn btn-secondary btn-lg">Browse jobs first</Link>
             </div>
           </div>
         </section>
@@ -222,7 +222,7 @@ export default async function LandingPage() {
                 <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.03em] text-ink sm:text-4xl">Freshly discovered roles.</h2>
                 <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Real openings pulled from official job APIs and company career sites. Sign in to see your personal match score for each one.</p>
               </div>
-              <Link href="/jobs" className="btn btn-secondary shrink-0">See all {stats.activeJobs.toLocaleString()} jobs <ArrowRight size={16} /></Link>
+              <Link href="/login?next=/jobs" className="btn btn-secondary shrink-0">See all {stats.activeJobs.toLocaleString()} jobs <ArrowRight size={16} /></Link>
             </div>
             <div className="stagger mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {liveJobs.map((job) => <JobCard key={job.id} job={job} />)}
@@ -304,7 +304,7 @@ export default async function LandingPage() {
           <Logo />
           <p className="text-xs text-muted">© {new Date().getFullYear()} JOBSTER. Real jobs from real sources.</p>
           <div className="flex items-center gap-4 text-xs font-medium text-muted">
-            <Link href="/jobs" className="hover:text-ink">Jobs</Link>
+            <Link href="/login?next=/jobs" className="hover:text-ink">Jobs</Link>
             <Link href="/login" className="hover:text-ink">Sign in</Link>
             <Link href="/register" className="hover:text-ink">Register</Link>
           </div>

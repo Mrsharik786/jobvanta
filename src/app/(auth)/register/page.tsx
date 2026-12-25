@@ -4,6 +4,7 @@ import { AuthForm } from '@/components/AuthForm';
 import { getCurrentUser } from '@/lib/auth';
 
 export const metadata: Metadata = { title: 'Create your account' };
+export const dynamic = 'force-dynamic';
 
 export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
   const user = await getCurrentUser();
