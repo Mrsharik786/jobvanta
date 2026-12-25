@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             Real jobs. Honest matches. <span className="bg-gradient-to-r from-sky-300 to-emerald-300 bg-clip-text text-transparent">A clearer path to work.</span>
           </h2>
           <p className="mt-5 text-base leading-relaxed text-white/65">
-            Upload your resume once. JOBSTER finds roles from official sources, explains every match score, and helps you apply and follow up.
+            Upload your resume once. JOBVANTA finds roles from official sources, explains every match score, and helps you apply and follow up.
           </p>
           <ul className="mt-8 space-y-3.5">
             {[
@@ -33,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/45">JOBSTER never creates fake listings and never scrapes LinkedIn or Indeed.</p>
+        <p className="relative text-xs text-white/45">JOBVANTA never creates fake listings and never scrapes LinkedIn or Indeed.</p>
       </div>
 
       <div className="flex min-h-screen flex-col">

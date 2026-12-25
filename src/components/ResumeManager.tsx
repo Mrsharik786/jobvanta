@@ -260,7 +260,7 @@ export function ResumeManager({ initialResumes, welcome = false }: { initialResu
                     <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg', r.id === selectedId ? 'bg-brand text-white' : 'bg-soft text-muted')}><FileText size={16} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-ink">{r.name}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted">{r.source === 'BUILDER' ? 'Built on JOBSTER' : r.filename} · {formatDate(r.createdAt, { month: 'short', day: 'numeric' })}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted">{r.source === 'BUILDER' ? 'Built on JOBVANTA' : r.filename} · {formatDate(r.createdAt, { month: 'short', day: 'numeric' })}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {r.isPrimary && <span className="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><Star size={10} fill="currentColor" /> Primary</span>}
                         <span className="badge bg-card text-muted ring-1 ring-line">ATS {r.atsScore}</span>
@@ -284,7 +284,7 @@ export function ResumeManager({ initialResumes, welcome = false }: { initialResu
           <div className="card flex flex-col items-center justify-center px-6 py-14 text-center">
             <span className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-brand-soft text-brand"><FileText size={26} /></span>
             <h2 className="font-display text-xl font-extrabold tracking-tight text-ink">Your resume powers your matches</h2>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">Upload a PDF, DOCX, or TXT file and JOBSTER will extract your skills, work history, education, and certifications into an editable profile. You can also build a resume from scratch.</p>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">Upload a PDF, DOCX, or TXT file and JOBVANTA will extract your skills, work history, education, and certifications into an editable profile. You can also build a resume from scratch.</p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Link href="/resume/builder" className="btn btn-primary"><Wand2 size={16} /> Build a resume</Link>
               <Link href="/jobs" className="btn btn-secondary">Browse jobs first</Link>
@@ -374,7 +374,7 @@ export function ResumeManager({ initialResumes, welcome = false }: { initialResu
                 <h3 className="font-display text-base font-bold text-ink">Work experience</h3>
                 <button type="button" onClick={() => patchEdit({ experience: [{ title: '', company: '', location: '', startDate: '', endDate: '', current: false, description: '' }, ...edit.experience] })} className="btn btn-secondary btn-sm"><Plus size={14} /> Add role</button>
               </div>
-              {edit.experience.length === 0 && <p className="text-sm text-muted">No work experience extracted yet. Add a role so JOBSTER can match your seniority and history.</p>}
+              {edit.experience.length === 0 && <p className="text-sm text-muted">No work experience extracted yet. Add a role so JOBVANTA can match your seniority and history.</p>}
               <div className="space-y-4">
                 {edit.experience.map((exp, i) => (
                   <div key={i} className="rounded-2xl border border-line bg-soft/30 p-4">

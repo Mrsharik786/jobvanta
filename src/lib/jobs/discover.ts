@@ -31,7 +31,7 @@ export interface DiscoverySummary {
   results: DiscoverySourceResult[];
 }
 
-type DbGlobal = typeof globalThis & { __jobsterDiscoveryPromise?: Promise<DiscoverySummary> };
+type DbGlobal = typeof globalThis & { __jobvantaDiscoveryPromise?: Promise<DiscoverySummary> };
 const g = globalThis as DbGlobal;
 
 function escapeRegExp(value: string): string {
@@ -335,13 +335,13 @@ async function executeDiscovery(sourceFilter: string, trigger: string): Promise<
 
 /** Run job discovery now. A single in-process run is shared by simultaneous callers. */
 export async function runDiscovery(options?: { source?: string; trigger?: string }): Promise<DiscoverySummary> {
-  if (g.__jobsterDiscoveryPromise) return g.__jobsterDiscoveryPromise;
+  if (g.__jobvantaDiscoveryPromise) return g.__jobvantaDiscoveryPromise;
   const source = options?.source?.trim() || 'all';
   const trigger = options?.trigger || 'manual';
-  g.__jobsterDiscoveryPromise = executeDiscovery(source, trigger).finally(() => {
-    g.__jobsterDiscoveryPromise = undefined;
+  g.__jobvantaDiscoveryPromise = executeDiscovery(source, trigger).finally(() => {
+    g.__jobvantaDiscoveryPromise = undefined;
   });
-  return g.__jobsterDiscoveryPromise;
+  return g.__jobvantaDiscoveryPromise;
 }
 
 export async function getDiscoveryOverview() {

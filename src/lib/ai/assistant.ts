@@ -330,7 +330,7 @@ async function careerWithoutDegree(user: PublicUser, providerState: { provider: 
     lines.push('You do not need a college degree to start a strong career. Focus on roles that hire for skills, certifications, and demonstrated ability.');
   }
   if (broad.total > 0) {
-    lines.push(`In the current JOBSTER index, ${broad.total} active listings state no degree requirement or only a high-school diploma/GED. The largest groups${topCats.length ? ` are ${topCats.map(([c, n]) => `${c} (${n})`).join(', ')}` : ''}.`);
+    lines.push(`In the current JOBVANTA index, ${broad.total} active listings state no degree requirement or only a high-school diploma/GED. The largest groups${topCats.length ? ` are ${topCats.map(([c, n]) => `${c} (${n})`).join(', ')}` : ''}.`);
     if (result.jobs[0]) {
       const top = result.jobs[0];
       lines.push(`Your closest current match is ${top.title} at ${top.companyName}${top.match ? ` (${top.match.score}% match)` : ''}.`);
@@ -444,7 +444,7 @@ export async function handleAssistantMessage(user: PublicUser, message: string, 
       userId: user.id,
       operation: 'assistant',
       system:
-        'You are JOBSTER’s career assistant. Answer using ONLY the real search results and candidate profile supplied. Never invent job listings, employers, salaries, or candidate qualifications. Never promise an interview or job offer. If there are zero jobs, say so and suggest relaxing a filter. Keep the answer concise (max 180 words). Use natural, encouraging English. Return plain text.',
+        'You are JOBVANTA’s career assistant. Answer using ONLY the real search results and candidate profile supplied. Never invent job listings, employers, salaries, or candidate qualifications. Never promise an interview or job offer. If there are zero jobs, say so and suggest relaxing a filter. Keep the answer concise (max 180 words). Use natural, encouraging English. Return plain text.',
       maxTokens: 450,
       temperature: 0.4,
       prompt: `User question: ${message}

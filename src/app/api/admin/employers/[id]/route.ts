@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         userId: company.userId,
         type: 'SYSTEM',
         title: `Employer verification: ${data.verificationStatus}`,
-        body: data.verificationNote ? `Your company profile is now ${label}. Note from the JOBSTER team: ${data.verificationNote}` : `Your company profile is now ${label}.`,
+        body: data.verificationNote ? `Your company profile is now ${label}. Note from the JOBVANTA team: ${data.verificationNote}` : `Your company profile is now ${label}.`,
         link: '/employer/company',
         dedupeKey: `employer-verification:${company.id}:${data.verificationStatus}:${Date.now()}`,
       });

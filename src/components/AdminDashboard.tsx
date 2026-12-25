@@ -309,7 +309,7 @@ export function AdminDashboard() {
 
       {data && tab === 'ai' && (
         <div className="space-y-5">
-          <Alert tone="info">AI is used only when an AI provider is configured. Without a key, JOBSTER uses its built-in deterministic analysis, which is also recorded below. {data.configured?.configured ? `Active provider: ${data.configured.label}.` : 'No external AI provider is configured right now.'}</Alert>
+          <Alert tone="info">AI is used only when an AI provider is configured. Without a key, JOBVANTA uses its built-in deterministic analysis, which is also recorded below. {data.configured?.configured ? `Active provider: ${data.configured.label}.` : 'No external AI provider is configured right now.'}</Alert>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Requests (30 days)" value={data.totals.requests} />
             <Stat label="Tokens in" value={data.totals.tokensIn} />

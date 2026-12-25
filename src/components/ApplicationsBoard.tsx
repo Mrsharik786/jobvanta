@@ -354,7 +354,7 @@ export function ApplicationsBoard() {
               <div>
                 <label htmlFor="app-reminder" className="label">Follow-up reminder</label>
                 <input id="app-reminder" type="datetime-local" className="input" value={form.reminderAt ?? ''} onChange={(e) => setForm((f) => ({ ...f, reminderAt: e.target.value }))} />
-                <p className="hint">JOBSTER notifies you in-app when this reminder is due.</p>
+                <p className="hint">JOBVANTA notifies you in-app when this reminder is due.</p>
               </div>
               <div>
                 <label htmlFor="app-recruiter" className="label">Recruiter name</label>

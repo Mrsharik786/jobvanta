@@ -319,7 +319,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><BellRing size={18} /></span>
               <div>
                 <h2 className="font-display text-base font-bold text-ink">Notification frequency</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted">Choose how often JOBSTER sends job alerts. In-app notifications always appear in the bell menu.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Choose how often JOBVANTA sends job alerts. In-app notifications always appear in the bell menu.</p>
               </div>
             </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
@@ -370,13 +370,13 @@ export function SettingsClient({ user }: { user: PublicUser }) {
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><Lock size={18} /></span>
               <div>
                 <h2 className="font-display text-base font-bold text-ink">Visibility to employers</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted">You control whether employers can find you. Being searchable is strictly opt-in, and contact messages are always delivered through JOBSTER.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">You control whether employers can find you. Being searchable is strictly opt-in, and contact messages are always delivered through JOBVANTA.</p>
               </div>
             </div>
             <div className="mt-4 divide-y divide-line rounded-2xl border border-line px-4">
               <Toggle checked={openToWork} onChange={setOpenToWork} label="Open to work" description="Shows employers you are interested in opportunities. Required for candidate search." />
-              <Toggle checked={searchable} onChange={setSearchable} label="Appear in employer candidate search" description="Employers on JOBSTER can find your headline, skills, experience, education, and location. Your email address and resume files are never shown in search." />
-              <Toggle checked={resumeVisible} onChange={setResumeVisible} label="Share my resume profile with employers I apply to" description="When you apply to a JOBSTER-hosted job, the employer can review your resume profile (skills and history). Your phone and email are shared only if you include them in your application." />
+              <Toggle checked={searchable} onChange={setSearchable} label="Appear in employer candidate search" description="Employers on JOBVANTA can find your headline, skills, experience, education, and location. Your email address and resume files are never shown in search." />
+              <Toggle checked={resumeVisible} onChange={setResumeVisible} label="Share my resume profile with employers I apply to" description="When you apply to a JOBVANTA-hosted job, the employer can review your resume profile (skills and history). Your phone and email are shared only if you include them in your application." />
             </div>
             <div className="mt-4 flex justify-end">
               <button type="button" onClick={savePrivacy} disabled={saving} className="btn btn-primary">{saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Save privacy settings</button>
@@ -404,7 +404,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><Database size={18} /></span>
               <div>
                 <h2 className="font-display text-base font-bold text-ink">Your data</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted">Download a copy of your JOBSTER data, or permanently delete your account and all related resumes, applications, and files.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Download a copy of your JOBVANTA data, or permanently delete your account and all related resumes, applications, and files.</p>
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -428,7 +428,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Delete account">
           <div className="modal-panel max-w-md">
             <h2 className="font-display text-lg font-extrabold tracking-tight text-ink">Delete your account?</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">All of your JOBSTER data will be permanently removed, including resumes, uploaded files, saved jobs, applications, and notifications. This action cannot be undone.</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">All of your JOBVANTA data will be permanently removed, including resumes, uploaded files, saved jobs, applications, and notifications. This action cannot be undone.</p>
             {deleteError && <Alert tone="error" className="mt-4">{deleteError}</Alert>}
             <label htmlFor="delete-confirm" className="label mt-4">Type <span className="font-mono text-rose-600">DELETE</span> to confirm</label>
             <input id="delete-confirm" className="input" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} placeholder="DELETE" autoComplete="off" />

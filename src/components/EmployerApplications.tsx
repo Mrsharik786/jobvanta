@@ -112,7 +112,7 @@ export function EmployerApplications() {
       const res = await fetch('/api/employer/candidates/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidateUserId: openApp.candidate.id, applicationId: openApp.id, subject, body }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Could not send your message.');
-      setModalMsg('Message sent to the candidate through JOBSTER.');
+      setModalMsg('Message sent to the candidate through JOBVANTA.');
       setBody('');
     } catch (err) { setModalError(err instanceof Error ? err.message : 'Could not send your message.'); }
     finally { setMessaging(false); }
@@ -143,7 +143,7 @@ export function EmployerApplications() {
       </div>
 
       {apps.length === 0 ? (
-        <EmptyState icon={Users} title="No applicants yet" description="Applications to your JOBSTER-hosted jobs appear here. Share your listings or post a role to start receiving candidates." action={<Link href="/employer/jobs/new" className="btn btn-primary">Post a job</Link>} />
+        <EmptyState icon={Users} title="No applicants yet" description="Applications to your JOBVANTA-hosted jobs appear here. Share your listings or post a role to start receiving candidates." action={<Link href="/employer/jobs/new" className="btn btn-primary">Post a job</Link>} />
       ) : (
         <>
           <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-[1fr_auto_auto]">
@@ -241,7 +241,7 @@ export function EmployerApplications() {
                 {openApp.resume && (
                   <section className="rounded-xl border border-line bg-soft/30 p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div><p className="text-xs font-bold text-ink">Resume: {openApp.resume.name}</p><p className="text-[11px] text-muted">{openApp.resume.source === 'BUILDER' ? 'Built on JOBSTER' : 'Uploaded'} · {openApp.resume.hasFile ? 'File on record' : 'Text on record'}</p></div>
+                      <div><p className="text-xs font-bold text-ink">Resume: {openApp.resume.name}</p><p className="text-[11px] text-muted">{openApp.resume.source === 'BUILDER' ? 'Built on JOBVANTA' : 'Uploaded'} · {openApp.resume.hasFile ? 'File on record' : 'Text on record'}</p></div>
                       <MatchRing score={openApp.resume.atsScore} size={40} stroke={4} />
                     </div>
                   </section>
@@ -259,12 +259,12 @@ export function EmployerApplications() {
                   <label htmlFor="ea-notes" className="label mt-3">Private notes</label>
                   <textarea id="ea-notes" className="textarea min-h-[110px]" maxLength={8000} placeholder="Interview feedback, follow-up plans, salary discussion… (only your team sees these)" value={notes} onChange={(e) => setNotes(e.target.value)} />
                   <button type="button" onClick={save} disabled={saving} className="btn btn-primary btn-sm mt-3 w-full">{saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save changes</button>
-                  <p className="mt-1.5 text-[11px] text-muted">Status changes notify the candidate in their JOBSTER notifications.</p>
+                  <p className="mt-1.5 text-[11px] text-muted">Status changes notify the candidate in their JOBVANTA notifications.</p>
                 </section>
 
                 <section className="border-t border-line pt-5">
                   <h3 className="mb-1 font-display text-sm font-bold text-ink">Message candidate</h3>
-                  <p className="mb-3 text-[11px] leading-relaxed text-muted">Sent through JOBSTER notifications. The candidate&apos;s email is not used unless they reply.</p>
+                  <p className="mb-3 text-[11px] leading-relaxed text-muted">Sent through JOBVANTA notifications. The candidate&apos;s email is not used unless they reply.</p>
                   <form onSubmit={sendMessage} className="space-y-3">
                     <div><label htmlFor="ea-subject" className="label text-xs">Subject</label><input id="ea-subject" className="input py-2 text-sm" maxLength={160} value={subject} onChange={(e) => setSubject(e.target.value)} required /></div>
                     <div><label htmlFor="ea-body" className="label text-xs">Message</label><textarea id="ea-body" className="textarea min-h-[100px] text-sm" maxLength={5000} placeholder="Hi, thanks for applying. We'd love to schedule a short call…" value={body} onChange={(e) => setBody(e.target.value)} required /></div>

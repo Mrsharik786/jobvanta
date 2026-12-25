@@ -12,7 +12,7 @@ import { truncate } from '@/lib/utils';
 /**
  * Candidate search only returns users who explicitly opted in to being
  * discoverable by employers. Contact details and resume files are never
- * exposed here; employers contact candidates through JOBSTER messaging.
+ * exposed here; employers contact candidates through JOBVANTA messaging.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       });
     }
     results.sort((a, b) => Number(b.yearsExperience) - Number(a.yearsExperience));
-    return jsonOk({ candidates: results.slice(0, 60), total: results.length, consentNotice: 'Only candidates who opted in to employer discovery are shown. Contact is sent through JOBSTER.' }, { headers: { 'Cache-Control': 'no-store' } });
+    return jsonOk({ candidates: results.slice(0, 60), total: results.length, consentNotice: 'Only candidates who opted in to employer discovery are shown. Contact is sent through JOBVANTA.' }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return errorResponse(error);
   }

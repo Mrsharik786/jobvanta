@@ -18,7 +18,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     setDark(next);
     document.documentElement.classList.toggle('dark', next);
     try {
-      localStorage.setItem('jobster-theme', next ? 'dark' : 'light');
+      localStorage.setItem('jobvanta-theme', next ? 'dark' : 'light');
     } catch {
       // ignore storage failures
     }

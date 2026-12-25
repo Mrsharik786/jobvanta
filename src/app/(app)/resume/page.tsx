@@ -26,7 +26,7 @@ export default async function ResumePage({ searchParams }: { searchParams: Promi
       <PageHeader
         eyebrow="Your profile foundation"
         title="Resume"
-        description="Upload a resume once and JOBSTER turns it into a structured, editable profile. Your primary resume powers match scores; keep several versions for different roles."
+        description="Upload a resume once and JOBVANTA turns it into a structured, editable profile. Your primary resume powers match scores; keep several versions for different roles."
       />
       <ResumeManager initialResumes={initialResumes} welcome={sp.welcome === '1'} />
     </AppShell>

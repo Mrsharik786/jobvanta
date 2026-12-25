@@ -211,7 +211,7 @@ export function AITools({ jobId, jobTitle, companyName, applicationId }: { jobId
               <button type="button" onClick={saveToApplication} disabled={saving} className="btn btn-soft btn-sm">{saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save to application</button>
               {appId && <span className="text-[11px] text-muted">Linked to your tracker entry.</span>}
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted">Generated drafts can contain mistakes. Review and edit before you use them. JOBSTER never sends messages or applications on your behalf.</p>
+            <p className="mt-3 text-[11px] leading-relaxed text-muted">Generated drafts can contain mistakes. Review and edit before you use them. JOBVANTA never sends messages or applications on your behalf.</p>
           </div>
         )}
       </div>

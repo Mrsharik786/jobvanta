@@ -242,7 +242,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   arbeitnow: 'Arbeitnow',
   adzuna: 'Adzuna',
   usajobs: 'USAJOBS · Government',
-  employer: 'Posted on JOBSTER',
+  employer: 'Posted on JOBVANTA',
   partner: 'Licensed partner feed',
 };
 

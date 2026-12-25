@@ -75,7 +75,7 @@ export function JobActions({
       if (!res.ok) throw new Error(data?.error || 'Could not submit your application.');
       if (data.application) setApp({ id: data.application.id, status: data.application.status, coverLetter: data.application.coverLetter ?? null });
       setOpen(false);
-      setNotice(data.alreadyApplied ? 'You already applied to this role.' : 'Application submitted to the employer on JOBSTER.');
+      setNotice(data.alreadyApplied ? 'You already applied to this role.' : 'Application submitted to the employer on JOBVANTA.');
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit your application.');
@@ -124,7 +124,7 @@ export function JobActions({
             </div>
           ) : isInternal ? (
             <div className="flex flex-wrap gap-2.5">
-              <button type="button" onClick={() => setOpen(true)} className="btn btn-primary"><Send size={16} /> Apply on JOBSTER</button>
+              <button type="button" onClick={() => setOpen(true)} className="btn btn-primary"><Send size={16} /> Apply on JOBVANTA</button>
               <span className="self-center text-xs text-muted">Your application goes directly to the employer&apos;s dashboard.</span>
             </div>
           ) : (
@@ -136,7 +136,7 @@ export function JobActions({
             </div>
           )}
           {!isInternal && !closed && !hasApplied && (
-            <p className="mt-2 text-xs leading-relaxed text-muted">JOBSTER opens the employer&apos;s official application page in a new tab. It does not submit anything there — come back and mark it applied once you finish.</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted">JOBVANTA opens the employer&apos;s official application page in a new tab. It does not submit anything there — come back and mark it applied once you finish.</p>
           )}
         </>
       ) : (
@@ -145,7 +145,7 @@ export function JobActions({
 
       {/* Internal apply modal */}
       {open && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Apply on JOBSTER">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Apply on JOBVANTA">
           <div className="modal-panel">
             <div className="mb-4 flex items-start justify-between gap-4">
               <div>
@@ -193,7 +193,7 @@ export function JobActions({
             <div className="mb-4 flex items-start justify-between">
               <div>
                 <h2 className="font-display text-lg font-extrabold tracking-tight text-ink">Report this listing</h2>
-                <p className="mt-1 text-sm text-muted">Tell us what looks wrong. Reports go to the JOBSTER moderation team.</p>
+                <p className="mt-1 text-sm text-muted">Tell us what looks wrong. Reports go to the JOBVANTA moderation team.</p>
               </div>
               <button type="button" onClick={() => setReportOpen(false)} className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-muted hover:bg-soft" aria-label="Close"><X size={18} /></button>
             </div>

@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     let alreadyApplied = false;
 
     if (mode === 'EXTERNAL') {
-      // JOBSTER does not submit anything to the external site. This records that the user reported applying.
+      // JOBVANTA does not submit anything to the external site. This records that the user reported applying.
       if (existing && existing.status !== 'SAVED' && existing.status !== 'PLANNING') {
         alreadyApplied = true;
       } else if (existing) {
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       return jsonOk({ application, external: true, alreadyApplied, applicationUrl: job.applicationUrl });
     }
 
-    // Internal employer-hosted job on JOBSTER.
+    // Internal employer-hosted job on JOBVANTA.
     if (existing && !['SAVED', 'PLANNING'].includes(existing.status)) {
       alreadyApplied = true;
       return jsonOk({ application: existing, external: false, alreadyApplied });
@@ -72,14 +72,14 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     if (existing) {
       const updated = await db
         .update(applications)
-        .set({ status: 'APPLIED', appliedAt: now, source: 'JOBSTER', coverLetter: data.coverLetter ?? existing.coverLetter, resumeId: data.resumeId ?? existing.resumeId, updatedAt: now })
+        .set({ status: 'APPLIED', appliedAt: now, source: 'JOBVANTA', coverLetter: data.coverLetter ?? existing.coverLetter, resumeId: data.resumeId ?? existing.resumeId, updatedAt: now })
         .where(eq(applications.id, existing.id))
         .returning();
       application = updated[0]!;
     } else {
       const inserted = await db
         .insert(applications)
-        .values({ userId: user.id, jobId, status: 'APPLIED', appliedAt: now, source: 'JOBSTER', coverLetter: data.coverLetter, resumeId: data.resumeId ?? null })
+        .values({ userId: user.id, jobId, status: 'APPLIED', appliedAt: now, source: 'JOBVANTA', coverLetter: data.coverLetter, resumeId: data.resumeId ?? null })
         .returning();
       application = inserted[0]!;
     }

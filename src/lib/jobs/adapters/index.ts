@@ -8,7 +8,7 @@ import { adzunaAdapter, usajobsAdapter } from './optional';
 /**
  * Adapter registry. Add a new source by implementing JobSourceAdapter and
  * registering it here. LinkedIn and Indeed do not offer an open public jobs API
- * for this use case, so JOBSTER does not scrape them. A licensed partner feed
+ * for this use case, so JOBVANTA does not scrape them. A licensed partner feed
  * can be added through the same interface when access is granted.
  */
 export const JOB_ADAPTERS: JobSourceAdapter[] = [

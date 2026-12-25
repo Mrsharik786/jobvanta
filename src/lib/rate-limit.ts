@@ -12,8 +12,8 @@ async function upstashIncr(key: string, windowSec: number): Promise<number | nul
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify([
-        ['INCR', `jobster:rl:${key}`],
-        ['EXPIRE', `jobster:rl:${key}`, windowSec, 'NX'],
+        ['INCR', `jobvanta:rl:${key}`],
+        ['EXPIRE', `jobvanta:rl:${key}`, windowSec, 'NX'],
       ]),
       signal: AbortSignal.timeout(2500),
     });

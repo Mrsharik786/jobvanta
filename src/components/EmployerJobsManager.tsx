@@ -32,7 +32,7 @@ export function EmployerJobsManager({ initialJobs }: { initialJobs: ManagedJob[]
   }, [jobs, query, filter]);
 
   async function remove(job: ManagedJob) {
-    if (!window.confirm(`Remove "${job.title}" from JOBSTER? It will disappear from search and candidates with it saved will be notified. This cannot be undone.`)) return;
+    if (!window.confirm(`Remove "${job.title}" from JOBVANTA? It will disappear from search and candidates with it saved will be notified. This cannot be undone.`)) return;
     setBusyId(job.id);
     setError('');
     setMessage('');
@@ -71,7 +71,7 @@ export function EmployerJobsManager({ initialJobs }: { initialJobs: ManagedJob[]
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState icon={BriefcaseBusiness} title={jobs.length === 0 ? 'No job listings yet' : 'No listings match these filters'} description={jobs.length === 0 ? 'Post your first role. It will appear in JOBSTER job search right away and candidates can apply with one click.' : 'Try a different search or filter.'} action={jobs.length === 0 ? <Link href="/employer/jobs/new" className="btn btn-primary"><Plus size={15} /> Post your first job</Link> : undefined} />
+        <EmptyState icon={BriefcaseBusiness} title={jobs.length === 0 ? 'No job listings yet' : 'No listings match these filters'} description={jobs.length === 0 ? 'Post your first role. It will appear in JOBVANTA job search right away and candidates can apply with one click.' : 'Try a different search or filter.'} action={jobs.length === 0 ? <Link href="/employer/jobs/new" className="btn btn-primary"><Plus size={15} /> Post your first job</Link> : undefined} />
       ) : (
         <div className="space-y-3">
           {filtered.map((job) => {

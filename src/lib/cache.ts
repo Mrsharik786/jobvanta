@@ -26,7 +26,7 @@ async function upstash(command: string[]): Promise<unknown> {
 export async function cacheGet<T>(key: string): Promise<T | null> {
   if (upstashConfigured()) {
     try {
-      const raw = await upstash(['GET', `jobster:${key}`]);
+      const raw = await upstash(['GET', `jobvanta:${key}`]);
       if (typeof raw === 'string') return JSON.parse(raw) as T;
       return null;
     } catch {
@@ -45,7 +45,7 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
 export async function cacheSet(key: string, value: unknown, ttlSeconds: number): Promise<void> {
   if (upstashConfigured()) {
     try {
-      await upstash(['SET', `jobster:${key}`, JSON.stringify(value), 'EX', String(ttlSeconds)]);
+      await upstash(['SET', `jobvanta:${key}`, JSON.stringify(value), 'EX', String(ttlSeconds)]);
     } catch {
       // Ignore external cache failures; the app still works.
     }

@@ -12,9 +12,9 @@ import * as schema from './schema';
 export type Database = PgDatabase<any, typeof schema>;
 
 type DbGlobal = typeof globalThis & {
-  __jobsterDbPromise?: Promise<Database>;
-  __jobsterPool?: Pool;
-  __jobsterPglite?: PGlite;
+  __jobvantaDbPromise?: Promise<Database>;
+  __jobvantaPool?: Pool;
+  __jobvantaPglite?: PGlite;
 };
 
 const g = globalThis as DbGlobal;
@@ -30,7 +30,7 @@ async function createDb(): Promise<Database> {
       max: Number(process.env.DATABASE_POOL_MAX || 10),
       ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
     });
-    g.__jobsterPool = pool;
+    g.__jobvantaPool = pool;
     const db = drizzlePg(pool, { schema, casing: 'snake_case' });
     await migratePg(db, { migrationsFolder });
     return db as unknown as Database;
@@ -41,20 +41,20 @@ async function createDb(): Promise<Database> {
   const dataDir = process.env.PGLITE_DATA_DIR || path.join(process.cwd(), '.data', 'pg');
   fs.mkdirSync(dataDir, { recursive: true });
   const client = new PGlite(dataDir);
-  g.__jobsterPglite = client;
+  g.__jobvantaPglite = client;
   const db = drizzlePglite(client, { schema, casing: 'snake_case' });
   await migratePglite(db, { migrationsFolder });
   return db as unknown as Database;
 }
 
 export function getDb(): Promise<Database> {
-  if (!g.__jobsterDbPromise) {
-    g.__jobsterDbPromise = createDb().catch((err) => {
-      g.__jobsterDbPromise = undefined;
+  if (!g.__jobvantaDbPromise) {
+    g.__jobvantaDbPromise = createDb().catch((err) => {
+      g.__jobvantaDbPromise = undefined;
       throw err;
     });
   }
-  return g.__jobsterDbPromise;
+  return g.__jobvantaDbPromise;
 }
 
 export { schema };

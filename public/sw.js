@@ -1,18 +1,18 @@
-/* JOBSTER service worker for browser push notifications. */
+/* JOBVANTA service worker for browser push notifications. */
 self.addEventListener('push', (event) => {
   let data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch (e) {
-    data = { title: 'JOBSTER', body: event.data ? event.data.text() : 'You have a new notification.' };
+    data = { title: 'JOBVANTA', body: event.data ? event.data.text() : 'You have a new notification.' };
   }
-  const title = data.title || 'JOBSTER';
+  const title = data.title || 'JOBVANTA';
   const options = {
     body: data.body || 'You have a new notification.',
     icon: '/icon.svg',
     badge: '/icon.svg',
     data: { url: data.url || '/home' },
-    tag: data.tag || 'jobster',
+    tag: data.tag || 'jobvanta',
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });

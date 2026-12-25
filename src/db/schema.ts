@@ -190,7 +190,7 @@ export const applications = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'set null' }),
     status: text('status').notNull().default('SAVED'),
-    source: text('source').notNull().default('JOBSTER'),
+    source: text('source').notNull().default('JOBVANTA'),
     resumeId: uuid('resume_id').references(() => resumes.id, { onDelete: 'set null' }),
     coverLetter: text('cover_letter').notNull().default(''),
     tailoredResume: text('tailored_resume').notNull().default(''),

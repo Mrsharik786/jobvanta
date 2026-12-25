@@ -14,7 +14,7 @@ export default async function EmployerCandidatesPage() {
   if (user.role !== 'EMPLOYER') redirect('/employer');
   return (
     <AppShell user={user}>
-      <PageHeader eyebrow="Employer workspace" title="Candidate Search" description="Find job seekers who chose to be discoverable. Filter by keywords, skills, location, and experience, then start a conversation through JOBSTER." />
+      <PageHeader eyebrow="Employer workspace" title="Candidate Search" description="Find job seekers who chose to be discoverable. Filter by keywords, skills, location, and experience, then start a conversation through JOBVANTA." />
       <EmployerNav />
       <CandidateSearch />
     </AppShell>

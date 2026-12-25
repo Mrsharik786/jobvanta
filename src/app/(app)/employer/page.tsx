@@ -92,7 +92,7 @@ export default async function EmployerPage() {
             <div className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-white"><Sparkles size={18} /></span>
               <div>
-                <p className="font-display text-sm font-bold text-ink">Post your first job on JOBSTER</p>
+                <p className="font-display text-sm font-bold text-ink">Post your first job on JOBVANTA</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted">Your listing appears in job search immediately. Candidates can apply with their resume and profile in a few clicks.</p>
               </div>
             </div>
@@ -116,7 +116,7 @@ export default async function EmployerPage() {
             <Link href="/employer/applications" className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline">View pipeline <ArrowRight size={13} /></Link>
           </div>
           {appRows.length === 0 ? (
-            <EmptyState icon={Users} title="No applicants yet" description={totalJobs === 0 ? 'Post a job to start receiving applications from JOBSTER candidates.' : 'Once candidates apply to your listings, they will appear here with their resume profile and cover letter.'} action={totalJobs === 0 ? <Link href="/employer/jobs/new" className="btn btn-primary btn-sm"><Plus size={14} /> Post a job</Link> : undefined} />
+            <EmptyState icon={Users} title="No applicants yet" description={totalJobs === 0 ? 'Post a job to start receiving applications from JOBVANTA candidates.' : 'Once candidates apply to your listings, they will appear here with their resume profile and cover letter.'} action={totalJobs === 0 ? <Link href="/employer/jobs/new" className="btn btn-primary btn-sm"><Plus size={14} /> Post a job</Link> : undefined} />
           ) : (
             <div className="card divide-y divide-line overflow-hidden">
               {appRows.map((row) => (

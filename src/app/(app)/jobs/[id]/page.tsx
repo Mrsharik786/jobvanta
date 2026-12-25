@@ -66,7 +66,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
       {job.status !== 'ACTIVE' && (
         <Alert tone="warning" className="mb-4">
-          {job.status === 'REMOVED' ? 'This listing was removed by JOBSTER moderation.' : 'This listing is closed or no longer active at the source. You can still view the details, but applications are disabled.'}
+          {job.status === 'REMOVED' ? 'This listing was removed by JOBVANTA moderation.' : 'This listing is closed or no longer active at the source. You can still view the details, but applications are disabled.'}
         </Alert>
       )}
 
@@ -80,7 +80,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                   <CompanyAvatar name={companyName} logoUrl={logoUrl} size="lg" className="sm:h-16 sm:w-16" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="badge bg-brand-soft text-brand">{job.source === 'employer' ? 'Posted on JOBSTER' : `Source: ${job.sourceName || job.source}`}</span>
+                      <span className="badge bg-brand-soft text-brand">{job.source === 'employer' ? 'Posted on JOBVANTA' : `Source: ${job.sourceName || job.source}`}</span>
                       {company?.verificationStatus === 'VERIFIED' && <span className="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><BadgeCheck size={12} /> Verified employer</span>}
                     </div>
                     <h1 className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-[-0.03em] text-ink sm:text-3xl">{job.title}</h1>
@@ -153,7 +153,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           <section className="rounded-2xl border border-line bg-card/60 p-5 text-xs leading-relaxed text-muted">
             <p className="mb-1.5 flex items-center gap-1.5 font-bold text-ink"><ShieldAlert size={14} /> Listing source and safety</p>
             <p>
-              This listing was {job.source === 'employer' ? 'posted directly by the employer on JOBSTER' : <>discovered from <strong className="text-ink">{job.sourceName || job.source}</strong>, a public or official job source</>} and was last seen {timeAgo(job.lastSeenAt)}. JOBSTER does not guarantee that a listing is genuine or still open. Never share bank details, pay for a job, or buy equipment before checking with the employer.{' '}
+              This listing was {job.source === 'employer' ? 'posted directly by the employer on JOBVANTA' : <>discovered from <strong className="text-ink">{job.sourceName || job.source}</strong>, a public or official job source</>} and was last seen {timeAgo(job.lastSeenAt)}. JOBVANTA does not guarantee that a listing is genuine or still open. Never share bank details, pay for a job, or buy equipment before checking with the employer.{' '}
               <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="link">View original listing <ExternalLink size={11} className="inline" /></a>
             </p>
           </section>
@@ -232,7 +232,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               <div className="text-center">
                 <span className="mx-auto mb-3 inline-grid h-11 w-11 place-items-center rounded-2xl bg-brand-soft text-brand"><Sparkles size={20} /></span>
                 <p className="text-sm font-semibold text-ink">Get your personal match score</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">Add a resume or a few skills to your profile and JOBSTER will score this job and explain why.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Add a resume or a few skills to your profile and JOBVANTA will score this job and explain why.</p>
                 <Link href="/resume" className="btn btn-primary btn-sm mt-3">Add your resume</Link>
               </div>
             )}

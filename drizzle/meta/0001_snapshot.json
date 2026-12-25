@@ -156,7 +156,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'JOBSTER'"
+          "default": "'JOBVANTA'"
         },
         "resume_id": {
           "name": "resume_id",

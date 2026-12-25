@@ -102,7 +102,7 @@ export function JobForm({ initialJob }: { initialJob?: EmployerJobInputJson }) {
       <div>
         <Link href="/employer/jobs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"><ArrowLeft size={15} /> Back to job listings</Link>
         <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{editing ? 'Edit job listing' : 'Post a new job'}</h1>
-        <p className="mt-1.5 text-sm text-muted">{editing ? 'Changes go live immediately and may notify candidates who saved this job. Saving a removed listing is not possible; create a new one instead.' : 'Your listing goes live in JOBSTER search immediately and can receive applications from registered candidates.'}</p>
+        <p className="mt-1.5 text-sm text-muted">{editing ? 'Changes go live immediately and may notify candidates who saved this job. Saving a removed listing is not possible; create a new one instead.' : 'Your listing goes live in JOBVANTA search immediately and can receive applications from registered candidates.'}</p>
       </div>
 
       {editing && initialJob?.status !== 'ACTIVE' && initialJob?.status !== 'REMOVED' && <Alert tone="warning">This listing is currently {initialJob?.status.toLowerCase()}. Saving will reactivate it.</Alert>}

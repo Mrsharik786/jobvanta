@@ -84,8 +84,8 @@ export function AssistantChat({ initialMessages, providerLabel, aiConfigured }: 
               <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card bg-emerald-400" />
             </span>
             <div>
-              <p className="font-display text-sm font-bold text-ink">JOBSTER Career Assistant</p>
-              <p className="text-[11px] text-muted">{aiConfigured ? `${providerLabel} · searches real jobs in JOBSTER` : 'Built-in analysis · searches real jobs in JOBSTER'}</p>
+              <p className="font-display text-sm font-bold text-ink">JOBVANTA Career Assistant</p>
+              <p className="text-[11px] text-muted">{aiConfigured ? `${providerLabel} · searches real jobs in JOBVANTA` : 'Built-in analysis · searches real jobs in JOBVANTA'}</p>
             </div>
           </div>
           {messages.length > 0 && (
@@ -99,7 +99,7 @@ export function AssistantChat({ initialMessages, providerLabel, aiConfigured }: 
             <div className="mx-auto max-w-xl py-8 text-center">
               <span className="mx-auto mb-4 inline-grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-indigo-600 text-white shadow-[0_14px_30px_-10px_rgba(36,87,230,0.6)]"><Sparkles size={25} /></span>
               <h2 className="font-display text-xl font-extrabold tracking-tight text-ink">What can I help you find?</h2>
-              <p className="mx-auto mt-2 text-sm leading-relaxed text-muted">Ask in plain English. I search the live JOBSTER database, score results against your profile, and explain what fits. I never invent listings.</p>
+              <p className="mx-auto mt-2 text-sm leading-relaxed text-muted">Ask in plain English. I search the live JOBVANTA database, score results against your profile, and explain what fits. I never invent listings.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {QUICK_PROMPTS.slice(0, 4).map((p) => (
                   <button key={p} type="button" onClick={() => send(p)} className="cursor-pointer rounded-xl border border-line bg-card px-3.5 py-2 text-left text-xs font-medium text-ink transition-all hover:-translate-y-0.5 hover:border-brand/40 hover:text-brand">{p}</button>
@@ -200,7 +200,7 @@ export function AssistantChat({ initialMessages, providerLabel, aiConfigured }: 
         <div className="card p-5">
           <h3 className="font-display text-sm font-bold text-ink">How it answers</h3>
           <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-muted">
-            <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brand" />Every job comes from the live JOBSTER database, with a link to the listing.</li>
+            <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brand" />Every job comes from the live JOBVANTA database, with a link to the listing.</li>
             <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brand" />Filters like salary, remote, and internships are applied to the real search.</li>
             <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brand" />Advice uses your profile facts. Missing info is called out, not invented.</li>
             <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brand" />Conversations are saved to your account so you can pick up where you left off.</li>

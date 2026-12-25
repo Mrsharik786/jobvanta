@@ -1,8 +1,8 @@
-# JOBSTER
+# JOBVANTA
 
-JOBSTER is a full-stack job discovery, matching, application tracking, employer hiring, and career assistant platform. It is built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Drizzle ORM, and PostgreSQL (with embedded PGlite for local development).
+JOBVANTA is a full-stack job discovery, matching, application tracking, employer hiring, and career assistant platform. It is built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Drizzle ORM, and PostgreSQL (with embedded PGlite for local development).
 
-Every listing is real: jobs come from official company career APIs (Greenhouse, Ashby, Lever), public job feeds (Arbeitnow), optional licensed APIs (Adzuna, USAJOBS), or employers who post directly on JOBSTER. Match scores are labeled estimates calculated from the candidate's own profile, with a visible breakdown. JOBSTER never scrapes LinkedIn or Indeed, never invents jobs, and never claims to submit an application to an external site.
+Every listing is real: jobs come from official company career APIs (Greenhouse, Ashby, Lever), public job feeds (Arbeitnow), optional licensed APIs (Adzuna, USAJOBS), or employers who post directly on JOBVANTA. Match scores are labeled estimates calculated from the candidate's own profile, with a visible breakdown. JOBVANTA never scrapes LinkedIn or Indeed, never invents jobs, and never claims to submit an application to an external site.
 
 ## Features
 
@@ -15,14 +15,14 @@ Every listing is real: jobs come from official company career APIs (Greenhouse, 
 - Transparent match scoring across required/preferred skills, experience, education, certifications, location, salary, title alignment, and stated preferences. Missing information lowers the score instead of being guessed.
 - AI application tools on every job: cover letter, tailored resume, interview prep, and recruiter message. Works with a configured AI provider, or with the built-in deterministic analysis engine when no key is set.
 - AI Career Assistant with persisted conversation history that searches real jobs in the database for salary, remote, location, internships, entry-level, skills-gap, no-degree, and interview-prep questions.
-- Application tracker with nine stages (Saved through Hired), interview dates, follow-up reminders, recruiter details, notes, cover letters, tailored resumes, resume selection, and an external-vs-JOBSTER source note.
-- Saving a job or marking an external application as applied updates the tracker. JOBSTER-hosted jobs accept real in-app applications that include a chosen resume, cover letter, and profile details.
+- Application tracker with nine stages (Saved through Hired), interview dates, follow-up reminders, recruiter details, notes, cover letters, tailored resumes, resume selection, and an external-vs-JOBVANTA source note.
+- Saving a job or marking an external application as applied updates the tracker. JOBVANTA-hosted jobs accept real in-app applications that include a chosen resume, cover letter, and profile details.
 - Settings for profile, job preferences, notification frequency/types, discoverability consent, browser push, and data export/account deletion.
 
 **For employers**
 - Employer accounts with a company profile, logo upload, and manual admin verification request.
 - Job listing CRUD with structured pay, workplace, experience, education, skills, requirements, benefits, industry, and closing date. Active listings appear immediately in job search.
-- Applicant pipeline with candidate profile, resume summary, cover letter, private notes, stage changes that notify candidates, and direct JOBSTER messages.
+- Applicant pipeline with candidate profile, resume summary, cover letter, private notes, stage changes that notify candidates, and direct JOBVANTA messages.
 - Candidate search limited strictly to users who opted in (`searchable` + `openToWork`). Contact details and resume files are never exposed in candidate search.
 - Messages and status updates are delivered through in-app notifications; optional email and browser push deliver them when configured.
 
@@ -37,7 +37,7 @@ Every listing is real: jobs come from official company career APIs (Greenhouse, 
 
 ## Getting started
 
-Requirements: Node.js 20+ (Node 24 recommended), npm, and optionally a PostgreSQL database. Without `DATABASE_URL`, JOBSTER uses embedded PGlite stored in `.data/pg`.
+Requirements: Node.js 20+ (Node 24 recommended), npm, and optionally a PostgreSQL database. Without `DATABASE_URL`, JOBVANTA uses embedded PGlite stored in `.data/pg`.
 
 ```bash
 npm install
@@ -107,5 +107,5 @@ public/                  Icons and service worker
 - External listings open the employer's official application page. Marking "I applied" only records your own application in the tracker.
 - Match scores and ATS suggestions are guidance estimated from the profile you provide, not hiring predictions.
 - Email, browser push, external AI, Upstash, Adzuna, and USAJOBS are optional and inactive until their credentials are configured. The app works end-to-end without them.
-- Listings are refreshed by discovery; a source may remove a role before JOBSTER's next run. Always confirm details on the original listing.
+- Listings are refreshed by discovery; a source may remove a role before JOBVANTA's next run. Always confirm details on the original listing.
 - The optional email/push/AI paths are implemented and typechecked, but were not live-tested in this environment because no provider keys were supplied.

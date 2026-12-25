@@ -58,7 +58,7 @@ export function ResumeBuilder({ user }: { user: BuilderUser }) {
   async function submit() {
     setError('');
     if (name.trim().length < 2) { setError('Enter your full name.'); setStep(0); return; }
-    if (parseCommaList(skills).length === 0) { setError('Add at least one skill so JOBSTER can match jobs for you.'); setStep(3); return; }
+    if (parseCommaList(skills).length === 0) { setError('Add at least one skill so JOBVANTA can match jobs for you.'); setStep(3); return; }
     setBusy(true);
     try {
       const res = await fetch('/api/resumes/build', {
@@ -87,7 +87,7 @@ export function ResumeBuilder({ user }: { user: BuilderUser }) {
       <div className="mb-5">
         <Link href="/resume" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"><ArrowLeft size={15} /> Back to resumes</Link>
         <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Resume builder</h1>
-        <p className="mt-1.5 text-sm text-muted">Answer a few questions and JOBSTER will format a clean, ATS-friendly resume and fill your profile from it.</p>
+        <p className="mt-1.5 text-sm text-muted">Answer a few questions and JOBVANTA will format a clean, ATS-friendly resume and fill your profile from it.</p>
       </div>
 
       {/* Steps */}
@@ -186,7 +186,7 @@ export function ResumeBuilder({ user }: { user: BuilderUser }) {
         {step === 4 && (
           <div>
             <h2 className="font-display text-lg font-extrabold tracking-tight text-ink">Review & save</h2>
-            <p className="mt-1 text-sm text-muted">Check your details. JOBSTER will save this as a resume and build your profile automatically.</p>
+            <p className="mt-1 text-sm text-muted">Check your details. JOBVANTA will save this as a resume and build your profile automatically.</p>
             <div className="mt-5 space-y-4 rounded-2xl border border-line bg-soft/40 p-5">
               <div><p className="font-display text-lg font-bold text-ink">{name || 'Your name'}</p><p className="text-sm text-muted">{desiredTitle || 'Desired title not set'} · {location || 'Location not set'}</p><p className="mt-1 text-xs text-muted">{[email, phone].filter(Boolean).join(' · ') || 'No contact details'}</p></div>
               {summary && <div><p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Summary</p><p className="text-sm leading-relaxed text-ink/85">{summary}</p></div>}

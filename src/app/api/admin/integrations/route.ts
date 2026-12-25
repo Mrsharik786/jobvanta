@@ -39,7 +39,7 @@ export async function GET() {
         disabledSources: disabled,
         notes: [
           'Secrets are configured only through environment variables; they are never shown in the app.',
-          'Indeed and LinkedIn are not scraped. JOBSTER uses official APIs and licensed feeds. Add licensed partner access through the adapter layer.',
+          'Indeed and LinkedIn are not scraped. JOBVANTA uses official APIs and licensed feeds. Add licensed partner access through the adapter layer.',
         ],
       },
       { headers: { 'Cache-Control': 'no-store' } },

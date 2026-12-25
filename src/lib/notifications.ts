@@ -126,8 +126,8 @@ export async function createNotification(input: CreateNotificationInput): Promis
         (async () => {
           const ok = await sendEmail({
             to: user.email,
-            subject: `JOBSTER · ${input.title}`,
-            text: `${input.body}${input.link ? `\n\nOpen in JOBSTER: ${link}` : ''}\n\nManage notifications: ${appUrl}/settings`,
+            subject: `JOBVANTA · ${input.title}`,
+            text: `${input.body}${input.link ? `\n\nOpen in JOBVANTA: ${link}` : ''}\n\nManage notifications: ${appUrl}/settings`,
           });
           if (ok) await db.update(notifications).set({ emailSentAt: new Date() }).where(eq(notifications.id, notificationId));
         })(),
@@ -213,7 +213,7 @@ export async function notifyJobClosed(job: { id: string; title: string; companyN
       userId,
       type: 'JOB_CLOSED',
       title: `Listing closed: ${job.title}`,
-      body: `${job.companyName} is no longer accepting applications for this listing in JOBSTER.`,
+      body: `${job.companyName} is no longer accepting applications for this listing in JOBVANTA.`,
       link: `/jobs/${job.id}`,
       dedupeKey: `job-closed:${job.id}:${userId}`,
     });
@@ -231,7 +231,7 @@ export async function notifyEmployerNewApplication(input: {
     userId: input.employerUserId,
     type: 'MESSAGE',
     title: `New application: ${input.jobTitle}`,
-    body: `${input.candidateName} applied through JOBSTER. Review the application and resume in your employer dashboard.`,
+    body: `${input.candidateName} applied through JOBVANTA. Review the application and resume in your employer dashboard.`,
     link: `/employer/applications`,
     dedupeKey: `new-application:${input.applicationId}`,
   });
@@ -326,13 +326,13 @@ export async function runReminderJob(): Promise<{ deadlines: number; interviews:
     const text = [
       `Hi ${userRow.name},`,
       '',
-      `Here is your ${settings.frequency.toLowerCase()} JOBSTER digest:`,
+      `Here is your ${settings.frequency.toLowerCase()} JOBVANTA digest:`,
       '',
       ...pending.map((n) => `• ${n.title}\n  ${n.body}${n.link ? `\n  ${appUrl}${n.link}` : ''}`),
       '',
       `Change frequency or turn off email in Settings: ${appUrl}/settings`,
     ].join('\n');
-    const ok = await sendEmail({ to: userRow.email, subject: `JOBSTER ${settings.frequency.toLowerCase()} digest · ${pending.length} update${pending.length === 1 ? '' : 's'}`, text });
+    const ok = await sendEmail({ to: userRow.email, subject: `JOBVANTA ${settings.frequency.toLowerCase()} digest · ${pending.length} update${pending.length === 1 ? '' : 's'}`, text });
     if (ok) {
       await db.update(notifications).set({ emailSentAt: new Date() }).where(inArray(notifications.id, pending.map((n) => n.id)));
       digests += 1;

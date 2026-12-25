@@ -63,7 +63,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <AppShell user={user}>
       {sp.welcome === '1' && (
         <Alert tone="info" className="mb-5">
-          Welcome to JOBSTER, {firstName}! Start by uploading your resume or building one — it takes about a minute and unlocks personalized matches.
+          Welcome to JOBVANTA, {firstName}! Start by uploading your resume or building one — it takes about a minute and unlocks personalized matches.
         </Alert>
       )}
 
@@ -84,7 +84,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
               {hasProfile
                 ? 'Your matches are ranked for your skills, experience, and preferences. Open any job to see the exact breakdown and close any gaps.'
-                : 'Upload your resume or add your skills so JOBSTER can rank real jobs for you and explain every match.'}
+                : 'Upload your resume or add your skills so JOBVANTA can rank real jobs for you and explain every match.'}
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
               {!hasProfile ? (
@@ -157,7 +157,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <h2 className="section-title flex items-center gap-2">{activeMeta.label}</h2>
                 <p className="mt-1 text-sm text-muted">
                   {tab === 'best' && 'Ranked by how well each job matches your profile.'}
-                  {tab === 'recent' && 'The newest active listings discovered by JOBSTER.'}
+                  {tab === 'recent' && 'The newest active listings discovered by JOBVANTA.'}
                   {tab === 'near' && 'Roles that mention your location.'}
                   {tab === 'remote' && 'Roles marked as remote by the source.'}
                   {tab === 'entry' && 'Roles for people starting or restarting their careers.'}
@@ -179,7 +179,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <EmptyState
                 icon={activeMeta.icon}
                 title={feed.message ? 'Nothing here yet' : 'No jobs in this feed right now'}
-                description={feed.message || 'New listings arrive as JOBSTER refreshes its official sources. Try another feed or broaden your search.'}
+                description={feed.message || 'New listings arrive as JOBVANTA refreshes its official sources. Try another feed or broaden your search.'}
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
                     {tab !== 'recent' && <Link href="/home?tab=recent" className="btn btn-primary btn-sm">See recent jobs</Link>}

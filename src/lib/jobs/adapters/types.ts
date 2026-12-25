@@ -23,11 +23,11 @@ export interface JobSourceAdapter {
 }
 
 export async function fetchJson<T>(url: string, headers: Record<string, string> = {}, timeoutMs = 25000): Promise<T> {
-  const contact = process.env.USAJOBS_EMAIL || process.env.ADMIN_EMAIL || 'contact@jobster.local';
+  const contact = process.env.USAJOBS_EMAIL || process.env.ADMIN_EMAIL || 'contact@jobvanta.local';
   const res = await fetch(url, {
     headers: {
       Accept: 'application/json',
-      'User-Agent': `JOBSTER/1.0 (job discovery; contact: ${contact})`,
+      'User-Agent': `JOBVANTA/1.0 (job discovery; contact: ${contact})`,
       ...headers,
     },
     signal: AbortSignal.timeout(timeoutMs),

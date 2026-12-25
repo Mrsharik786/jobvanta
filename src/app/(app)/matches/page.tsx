@@ -48,7 +48,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
         <EmptyState
           icon={Target}
           title="Add your resume to unlock matches"
-          description="JOBSTER needs a few details about your skills and experience before it can score jobs for you. Upload a resume or build one in about a minute."
+          description="JOBVANTA needs a few details about your skills and experience before it can score jobs for you. Upload a resume or build one in about a minute."
           action={<div className="flex flex-wrap justify-center gap-2"><Link href="/resume" className="btn btn-primary">Upload or build a resume</Link><Link href="/jobs" className="btn btn-secondary">Browse jobs</Link></div>}
         />
       ) : (

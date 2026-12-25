@@ -29,7 +29,7 @@ export function employerJobFields(data: EmployerJobInput, company: CompanyRow, j
     id: jobId,
     source: 'employer',
     sourceId: `employer:${jobId}`,
-    sourceName: 'Posted on JOBSTER',
+    sourceName: 'Posted on JOBVANTA',
     sourceUrl: jobUrl,
     applicationUrl: jobUrl,
     title,

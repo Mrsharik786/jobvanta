@@ -8,7 +8,7 @@ import { normalizeProfile, normalizeSettings } from './schemas';
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, type PublicUser, type Role } from './types';
 import { slugify } from './utils';
 
-const COOKIE_NAME = 'jobster_session';
+const COOKIE_NAME = 'jobvanta_session';
 const SESSION_DAYS = 30;
 
 export function hashPassword(password: string): string {

@@ -93,7 +93,7 @@ export function CompanyProfileForm({ initialCompany }: { initialCompany: Company
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Could not submit your verification request.');
       setCompany((c) => ({ ...c, verificationStatus: data.company?.verificationStatus ?? 'PENDING', verificationNote: data.company?.verificationNote ?? note }));
-      setVerifyMsg(data.company?.verificationStatus === 'VERIFIED' ? 'Your company is already verified.' : 'Verification request submitted. A JOBSTER admin will review your company profile.');
+      setVerifyMsg(data.company?.verificationStatus === 'VERIFIED' ? 'Your company is already verified.' : 'Verification request submitted. A JOBVANTA admin will review your company profile.');
       router.refresh();
     } catch (err) { setVerifyError(err instanceof Error ? err.message : 'Could not submit your verification request.'); }
     finally { setVerifyBusy(false); }
@@ -147,8 +147,8 @@ export function CompanyProfileForm({ initialCompany }: { initialCompany: Company
               <p className="text-xs text-muted">{verified ? 'Verified employer' : status === 'PENDING' ? 'Pending admin review' : status === 'REJECTED' ? 'Not approved — see note' : 'Not verified yet'}</p>
             </div>
           </div>
-          {verified && <p className="text-xs leading-relaxed text-muted">A JOBSTER administrator reviewed and verified your company. Verified employers show a badge on their listings.</p>}
-          {status === 'PENDING' && !verifyMsg && <p className="text-xs leading-relaxed text-muted">Your request is with the JOBSTER team. You will get a notification when it is reviewed. You can add an updated note below.</p>}
+          {verified && <p className="text-xs leading-relaxed text-muted">A JOBVANTA administrator reviewed and verified your company. Verified employers show a badge on their listings.</p>}
+          {status === 'PENDING' && !verifyMsg && <p className="text-xs leading-relaxed text-muted">Your request is with the JOBVANTA team. You will get a notification when it is reviewed. You can add an updated note below.</p>}
           {status === 'REJECTED' && company.verificationNote && <Alert tone="warning" className="mb-3">Admin note: {company.verificationNote}</Alert>}
           {verifyError && <Alert tone="error" className="mb-3">{verifyError}</Alert>}
           {verifyMsg && <Alert tone="success" className="mb-3">{verifyMsg}</Alert>}

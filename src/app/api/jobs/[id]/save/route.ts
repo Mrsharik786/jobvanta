@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     if (!existing[0]) {
       const inserted = await db
         .insert(applications)
-        .values({ userId: user.id, jobId, status: 'SAVED', source: job.source === 'employer' ? 'JOBSTER' : 'EXTERNAL' })
+        .values({ userId: user.id, jobId, status: 'SAVED', source: job.source === 'employer' ? 'JOBVANTA' : 'EXTERNAL' })
         .onConflictDoNothing()
         .returning({ id: applications.id });
       applicationId = inserted[0]?.id ?? null;

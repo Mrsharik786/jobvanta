@@ -17,7 +17,7 @@ export async function sendEmail(input: { to: string; subject: string; text: stri
   try {
     const html =
       input.html ??
-      `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;color:#0f172a"><div style="padding:20px 0;font-weight:800;font-size:20px;letter-spacing:-0.02em">JOBSTER</div><div style="white-space:pre-wrap;line-height:1.6;font-size:15px">${escapeHtml(input.text)}</div><hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/><p style="color:#64748b;font-size:12px">You are receiving this because of your JOBSTER notification settings. You can change them in Settings.</p></div>`;
+      `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;color:#0f172a"><div style="padding:20px 0;font-weight:800;font-size:20px;letter-spacing:-0.02em">JOBVANTA</div><div style="white-space:pre-wrap;line-height:1.6;font-size:15px">${escapeHtml(input.text)}</div><hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/><p style="color:#64748b;font-size:12px">You are receiving this because of your JOBVANTA notification settings. You can change them in Settings.</p></div>`;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },

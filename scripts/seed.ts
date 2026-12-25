@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, EMPTY_PROFILE } from '../src/lib/types';
 
 async function main() {
   const db = await getDb();
-  const email = (process.env.ADMIN_EMAIL || 'admin@jobster.local').trim().toLowerCase();
+  const email = (process.env.ADMIN_EMAIL || 'admin@jobvanta.local').trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
   const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
@@ -28,7 +28,7 @@ async function main() {
   }
 
   await db.insert(users).values({
-    name: 'JOBSTER Admin',
+    name: 'JOBVANTA Admin',
     email,
     passwordHash: hashPassword(password),
     role: 'ADMIN',

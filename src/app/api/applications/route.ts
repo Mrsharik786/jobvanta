@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     if (!app) {
       const inserted = await db
         .insert(applications)
-        .values({ userId: user.id, jobId: data.jobId, status: data.status, source: job.source === 'employer' ? 'JOBSTER' : 'EXTERNAL' })
+        .values({ userId: user.id, jobId: data.jobId, status: data.status, source: job.source === 'employer' ? 'JOBVANTA' : 'EXTERNAL' })
         .returning();
       app = inserted[0]!;
     }

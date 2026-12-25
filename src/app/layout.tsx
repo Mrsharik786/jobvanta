@@ -5,12 +5,12 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'JOBSTER — Find work that fits you',
-    template: '%s · JOBSTER',
+    default: 'JOBVANTA — Find work that fits you',
+    template: '%s · JOBVANTA',
   },
   description:
-    'JOBSTER reads your resume, discovers real jobs from across the internet, and ranks the best matches for your skills and experience.',
-  applicationName: 'JOBSTER',
+    'JOBVANTA reads your resume, discovers real jobs from across the internet, and ranks the best matches for your skills and experience.',
+  applicationName: 'JOBVANTA',
 };
 
 export const viewport: Viewport = {
@@ -22,7 +22,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const themeScript = `try{var t=localStorage.getItem('jobster-theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem('jobvanta-theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

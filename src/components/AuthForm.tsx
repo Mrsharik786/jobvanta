@@ -116,7 +116,7 @@ export function AuthForm({ mode, initialRole = 'USER', nextPath }: { mode: 'logi
             </div>
             <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-muted">
               <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--brand)]" />
-              <span>I agree to use JOBSTER honestly and understand that match scores are estimates and external applications are completed on the employer&apos;s site.</span>
+              <span>I agree to use JOBVANTA honestly and understand that match scores are estimates and external applications are completed on the employer&apos;s site.</span>
             </label>
           </>
         )}
@@ -129,7 +129,7 @@ export function AuthForm({ mode, initialRole = 'USER', nextPath }: { mode: 'logi
       </form>
 
       <p className="mt-6 text-center text-sm text-muted">
-        {isRegister ? 'Already have an account? ' : 'New to JOBSTER? '}
+        {isRegister ? 'Already have an account? ' : 'New to JOBVANTA? '}
         <Link href={isRegister ? '/login' : '/register'} className="link">{isRegister ? 'Sign in' : 'Create a free account'}</Link>
       </p>
     </div>

@@ -22,7 +22,7 @@ export default async function EmployerCompanyPage() {
   };
   return (
     <AppShell user={user}>
-      <PageHeader eyebrow="Employer workspace" title="Company Profile" description="Your public employer brand on JOBSTER. Details here appear on every job you post." />
+      <PageHeader eyebrow="Employer workspace" title="Company Profile" description="Your public employer brand on JOBVANTA. Details here appear on every job you post." />
       <EmployerNav />
       <CompanyProfileForm initialCompany={initialCompany} />
     </AppShell>

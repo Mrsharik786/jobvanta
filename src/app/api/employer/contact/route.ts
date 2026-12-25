@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
       .where(and(eq(applications.id, data.applicationId), eq(applications.userId, user.id)))
       .limit(1);
     const row = rows[0];
-    if (!row) throw new ApiError(404, 'Application not found or this job is not hosted by an employer on JOBSTER.');
+    if (!row) throw new ApiError(404, 'Application not found or this job is not hosted by an employer on JOBVANTA.');
     await db.insert(outreachMessages).values({
       companyId: row.company.id,
       employerUserId: row.company.userId,

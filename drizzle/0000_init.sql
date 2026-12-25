@@ -17,7 +17,7 @@ CREATE TABLE "applications" (
 	"user_id" uuid NOT NULL,
 	"job_id" uuid,
 	"status" text DEFAULT 'SAVED' NOT NULL,
-	"source" text DEFAULT 'JOBSTER' NOT NULL,
+	"source" text DEFAULT 'JOBVANTA' NOT NULL,
 	"resume_id" uuid,
 	"cover_letter" text DEFAULT '' NOT NULL,
 	"tailored_resume" text DEFAULT '' NOT NULL,

@@ -77,7 +77,7 @@ export function CandidateSearch() {
       const res = await fetch('/api/employer/candidates/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidateUserId: target.id, subject, body }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Could not send your message.');
-      setMsg(`Message sent to ${target.name} through JOBSTER.`);
+      setMsg(`Message sent to ${target.name} through JOBVANTA.`);
       setBody('');
     } catch (err) { setMsgError(err instanceof Error ? err.message : 'Could not send your message.'); }
     finally { setSending(false); }
@@ -87,7 +87,7 @@ export function CandidateSearch() {
     <div>
       <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs leading-relaxed text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
         <ShieldCheck size={16} className="mt-0.5 shrink-0" />
-        <p>{notice || 'Only candidates who opted in to employer discovery are shown. Contact is sent through JOBSTER, and candidates decide whether to reply.'} Candidates who have not opted in are never listed.</p>
+        <p>{notice || 'Only candidates who opted in to employer discovery are shown. Contact is sent through JOBVANTA, and candidates decide whether to reply.'} Candidates who have not opted in are never listed.</p>
       </div>
 
       <form onSubmit={submit} className="card mb-5 p-4">
@@ -142,7 +142,7 @@ export function CandidateSearch() {
             </div>
             {msg && <Alert tone="success" className="mb-4">{msg}</Alert>}
             {msgError && <Alert tone="error" className="mb-4">{msgError}</Alert>}
-            <p className="mb-4 rounded-xl bg-soft p-3 text-[11px] leading-relaxed text-muted">This candidate opted in to employer outreach. Your message arrives in their JOBSTER notifications. Their personal email is never shared with you.</p>
+            <p className="mb-4 rounded-xl bg-soft p-3 text-[11px] leading-relaxed text-muted">This candidate opted in to employer outreach. Your message arrives in their JOBVANTA notifications. Their personal email is never shared with you.</p>
             <form onSubmit={sendMessage} className="space-y-4">
               <div><label htmlFor="cand-subject" className="label">Subject</label><input id="cand-subject" className="input" maxLength={160} value={subject} onChange={(e) => setSubject(e.target.value)} required /></div>
               <div><label htmlFor="cand-body" className="label">Message</label><textarea id="cand-body" className="textarea min-h-[130px]" maxLength={5000} placeholder="Introduce yourself and the opportunity. Mention why their profile stood out." value={body} onChange={(e) => setBody(e.target.value)} required /></div>

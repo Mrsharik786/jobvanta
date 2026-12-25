@@ -11,7 +11,7 @@ import { MatchRing } from '@/components/ui';
 export const dynamic = 'force-dynamic';
 
 const FEATURES = [
-  { icon: FileSearch, title: 'AI resume parsing', text: 'Upload a PDF, DOCX, or TXT resume. JOBSTER reads your skills, experience, education, and certifications — then builds your profile in seconds.' },
+  { icon: FileSearch, title: 'AI resume parsing', text: 'Upload a PDF, DOCX, or TXT resume. JOBVANTA reads your skills, experience, education, and certifications — then builds your profile in seconds.' },
   { icon: Target, title: 'Honest match scores', text: 'Every score shows its breakdown: required skills you have, gaps to close, experience, education, location, and salary fit.' },
   { icon: Compass, title: 'Jobs from real sources', text: 'Roles come from company career sites and public job APIs, with the source and original listing linked on every card. No fake listings. No scraping.' },
   { icon: Bot, title: 'AI career assistant', text: 'Ask questions in plain English. Get real jobs from the database, skill-gap advice, interview prep, and next steps.' },
@@ -20,7 +20,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { n: '01', title: 'Build your profile', text: 'Upload your resume and JOBSTER extracts a structured profile you can edit. No resume? Use the guided builder.' },
+  { n: '01', title: 'Build your profile', text: 'Upload your resume and JOBVANTA extracts a structured profile you can edit. No resume? Use the guided builder.' },
   { n: '02', title: 'See your matches', text: 'Your home feed ranks live jobs by fit and groups them into useful feeds: remote, entry-level, no experience, internships, high-paying, and more.' },
   { n: '03', title: 'Apply with confidence', text: 'Generate a tailored cover letter, prep for interviews, apply on the employer site, and mark it applied — all in one flow.' },
   { n: '04', title: 'Track every step', text: 'Move applications from saved to hired, set reminders, and keep recruiter details together so nothing slips.' },
@@ -67,7 +67,7 @@ export default async function LandingPage() {
                 <br />Not just any job.
               </h1>
               <p className="mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-                JOBSTER turns your resume into a searchable profile, discovers real roles from company career sites and public job feeds, and shows you the best matches — with the reasoning behind every score.
+                JOBVANTA turns your resume into a searchable profile, discovers real roles from company career sites and public job feeds, and shows you the best matches — with the reasoning behind every score.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link href="/register" className="btn btn-primary btn-lg">
@@ -277,11 +277,11 @@ export default async function LandingPage() {
               <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ink">Real jobs. Real sources. Clear limits.</h2>
             </div>
             <div className="space-y-4 text-sm leading-relaxed text-muted">
-              <p><strong className="text-ink">No invented listings or scores.</strong> Every job comes from an official API, a company career site, or an employer on JOBSTER. Match scores are labeled estimates calculated from the profile you control, and each one shows its breakdown.</p>
-              <p><strong className="text-ink">External applications stay external.</strong> When a listing lives on an employer site, JOBSTER opens that site and lets you record the application. JOBSTER never claims to submit an application it did not send.</p>
+              <p><strong className="text-ink">No invented listings or scores.</strong> Every job comes from an official API, a company career site, or an employer on JOBVANTA. Match scores are labeled estimates calculated from the profile you control, and each one shows its breakdown.</p>
+              <p><strong className="text-ink">External applications stay external.</strong> When a listing lives on an employer site, JOBVANTA opens that site and lets you record the application. JOBVANTA never claims to submit an application it did not send.</p>
             </div>
             <div className="space-y-4 text-sm leading-relaxed text-muted">
-              <p><strong className="text-ink">Respect for job boards.</strong> JOBSTER does not scrape LinkedIn or Indeed. Optional feeds such as Adzuna and USAJOBS activate only when you add your own API credentials.</p>
+              <p><strong className="text-ink">Respect for job boards.</strong> JOBVANTA does not scrape LinkedIn or Indeed. Optional feeds such as Adzuna and USAJOBS activate only when you add your own API credentials.</p>
               <p><strong className="text-ink">Privacy by default.</strong> Resumes are stored privately. Employers can see your profile in candidate search only when you turn on discoverability, and you can export or delete your data at any time.</p>
             </div>
           </div>
@@ -291,7 +291,7 @@ export default async function LandingPage() {
         <section className="mx-auto max-w-4xl px-4 py-20 text-center sm:px-6">
           <span className="mx-auto mb-5 inline-grid h-14 w-14 place-items-center rounded-2xl bg-brand text-white shadow-[0_16px_40px_-10px_rgba(36,87,230,0.6)]"><Zap size={26} /></span>
           <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-ink sm:text-4xl">Your next role is closer than it looks.</h2>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted">Upload your resume, set your preferences, and let JOBSTER do the sorting. Free to start.</p>
+          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted">Upload your resume, set your preferences, and let JOBVANTA do the sorting. Free to start.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/register" className="btn btn-primary btn-lg">Get started free <ArrowRight size={18} /></Link>
             <Link href="/login" className="btn btn-secondary btn-lg">Sign in</Link>
@@ -302,7 +302,7 @@ export default async function LandingPage() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
           <Logo />
-          <p className="text-xs text-muted">© {new Date().getFullYear()} JOBSTER. Real jobs from real sources.</p>
+          <p className="text-xs text-muted">© {new Date().getFullYear()} JOBVANTA. Real jobs from real sources.</p>
           <div className="flex items-center gap-4 text-xs font-medium text-muted">
             <Link href="/login?next=/jobs" className="hover:text-ink">Jobs</Link>
             <Link href="/login" className="hover:text-ink">Sign in</Link>
