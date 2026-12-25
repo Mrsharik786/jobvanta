@@ -69,6 +69,7 @@ export function makeJob(overrides: Partial<JobRecord> = {}): JobRecord {
     expiresAt: null,
     discoveredAt: FIXED_DATE,
     lastSeenAt: FIXED_DATE,
+    lastCheckedAt: FIXED_DATE,
     isActive: true,
     status: 'ACTIVE',
     employerId: null,

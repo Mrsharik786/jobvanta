@@ -1,6 +1,10 @@
 import type { JobSearchParams } from './jobs/search';
 import type { RemoteScope } from './types';
-import { REMOTE_SCOPE_LABELS, isRemoteScope } from './remote-prefs';
+import { REMOTE_SCOPE_LABELS, isRemoteScope, isValidRemoteTimeZone } from './remote-prefs';
+import { COUNTRY_OPTIONS } from './countries';
+import { companyKey, companySlug } from './company';
+
+export { companyKey, companySlug };
 
 /**
  * Client-safe helpers and types for the Nomad Center (remote-only hub).
@@ -22,6 +26,10 @@ export interface NomadFilters {
   scope: '' | RemoteScope;
   country: string;
   currency: string;
+  /** Applicant's country for the "Work from my country" check. */
+  workFrom: string;
+  /** Time zone (UTC+N) for listings that mention a nearby time zone. */
+  timeZone: string;
   employmentTypes: string[];
   experienceLevels: string[];
   education: string[];
@@ -32,11 +40,36 @@ export interface NomadFilters {
   limit: number;
 }
 
+export interface NomadSourceHealth {
+  source: string;
+  name: string;
+  count: number;
+  lastRunAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  stale: boolean;
+}
+
+export interface NomadWeeklySummary {
+  newThisWeek: number;
+  newWithPay: number;
+  newToday: number;
+  topCompanies: Array<{ name: string; count: number }>;
+  topSkills: Array<{ skill: string; count: number }>;
+  topSources: Array<{ source: string; name: string; count: number }>;
+}
+
 export interface NomadOverview {
   totalActive: number;
   remoteActive: number;
   remoteSharePct: number;
   newThisWeek: number;
+  newToday: number;
+  /** Last time an active remote listing was checked at its source. */
+  lastUpdatedAt: string | null;
+  /** Last finished successful discovery run. */
+  lastSyncAt: string | null;
+  sourceHealth: NomadSourceHealth[];
   withPay: number;
   medianMin: number | null;
   medianMax: number | null;
@@ -107,6 +140,8 @@ export function applyNomadCategory(category: NomadCategoryId, base?: Partial<Nom
     scope,
     country: (base?.country ?? '').trim().toLowerCase().slice(0, 12),
     currency: (base?.currency ?? '').trim().toUpperCase().slice(0, 3),
+    workFrom: COUNTRY_OPTIONS.some((c) => c.value === (base?.workFrom ?? '').trim().toLowerCase()) ? (base!.workFrom ?? '').trim().toLowerCase() : '',
+    timeZone: (base?.timeZone ?? '').trim() && isValidRemoteTimeZone((base!.timeZone ?? '').trim()) ? (base!.timeZone ?? '').trim() : '',
     employmentTypes: defaults.employmentTypes,
     experienceLevels: defaults.experienceLevels,
     education: defaults.education,
@@ -156,6 +191,8 @@ export function buildNomadSearchParams(filters: NomadFilters): JobSearchParams {
     currency: /^[A-Z]{3}$/.test(currencyRaw) ? currencyRaw : '',
     company: (filters.company ?? '').trim().slice(0, 100),
     remoteScope: isRemoteScope(filters.scope) ? filters.scope : '',
+    workFrom: COUNTRY_OPTIONS.some((c) => c.value === (filters.workFrom ?? '').trim().toLowerCase()) ? (filters.workFrom ?? '').trim().toLowerCase() : '',
+    timeZone: (filters.timeZone ?? '').trim() && isValidRemoteTimeZone((filters.timeZone ?? '').trim()) ? (filters.timeZone ?? '').trim() : '',
     minSalaryAnnual: salary,
     postedDays: posted,
     sort,
@@ -175,6 +212,8 @@ export function nomadQueryString(filters: NomadFilters): string {
   if (isRemoteScope(filters.scope)) sp.set('scope', filters.scope);
   if (filters.country) sp.set('country', filters.country);
   if (filters.currency) sp.set('currency', filters.currency);
+  if (filters.workFrom) sp.set('workFrom', filters.workFrom);
+  if (filters.timeZone) sp.set('tz', filters.timeZone);
   if (filters.employmentTypes.length) sp.set('type', filters.employmentTypes.join(','));
   if (filters.experienceLevels.length) sp.set('level', filters.experienceLevels.join(','));
   if (filters.education.length) sp.set('education', filters.education.join(','));
@@ -202,6 +241,8 @@ export function nomadAlertName(filters: NomadFilters): string {
   if (filters.company) parts.push(`at ${filters.company.slice(0, 30)}`);
   if (isRemoteScope(filters.scope)) parts.push(REMOTE_SCOPE_LABELS[filters.scope]);
   if (filters.country) parts.push(`in ${filters.country.toUpperCase()}`);
+  if (filters.workFrom) parts.push(`from ${filters.workFrom.toUpperCase()}`);
+  if (filters.timeZone) parts.push(`time zone ${filters.timeZone}`);
   if (filters.currency) parts.push(`paid in ${filters.currency}`);
   if (filters.postedDays) parts.push(`last ${filters.postedDays}d`);
   return parts.join(' · ').slice(0, 80);
@@ -222,6 +263,8 @@ export function nomadSavedSearchParams(filters: NomadFilters) {
     currency: filters.currency ?? '',
     company: filters.company ?? '',
     remoteScope: isRemoteScope(filters.scope) ? filters.scope : '',
+    workFrom: COUNTRY_OPTIONS.some((c) => c.value === (filters.workFrom ?? '').trim().toLowerCase()) ? (filters.workFrom ?? '').trim().toLowerCase() : '',
+    timeZone: (filters.timeZone ?? '').trim() && isValidRemoteTimeZone((filters.timeZone ?? '').trim()) ? (filters.timeZone ?? '').trim() : '',
     minSalaryAnnual: filters.minSalaryAnnual ?? null,
     postedDays: filters.postedDays ?? null,
     sort: filters.sort ?? 'recent',

@@ -43,6 +43,13 @@
       "when": 1798201722251,
       "tag": "0005_remote_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798203439200,
+      "tag": "0006_company_follows_dedupe",
+      "breakpoints": true
     }
   ]
 }

@@ -269,6 +269,7 @@ export interface JobRecord {
   expiresAt: string | null;
   discoveredAt: string;
   lastSeenAt: string;
+  lastCheckedAt: string;
   isActive: boolean;
   status: string;
   employerId: string | null;
@@ -342,4 +343,5 @@ export interface NormalizedJob {
   postedAt?: Date | null;
   expiresAt?: Date | null;
   fingerprint: string;
+  dedupeKey?: string;
 }

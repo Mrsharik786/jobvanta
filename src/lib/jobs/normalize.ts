@@ -6,6 +6,7 @@ import type {
   WorkplaceType,
 } from '../types';
 import { inferRemoteScope } from '../remote-prefs';
+import { buildDedupeKey } from '../company';
 import { canonicalizeSkillList, extractSkills } from './taxonomy';
 import { normalizeWhitespace, slugify, truncate } from '../utils';
 
@@ -448,6 +449,7 @@ export function normalizeJob(raw: RawJobInput): NormalizedJob {
     postedAt: raw.postedAt ?? null,
     expiresAt: raw.expiresAt ?? null,
     fingerprint: buildFingerprint(companyName, title, location),
+    dedupeKey: buildDedupeKey(companyName, title, location),
   };
 }
 

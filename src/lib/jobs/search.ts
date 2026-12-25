@@ -4,7 +4,10 @@ import { applications, companies, jobs, savedJobs, type JobRow } from '@/db/sche
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { jobRowsToRecords, jobRowToRecord } from './convert';
 import { isProfileMatchable, scoreJob } from './match';
-import { isRemoteScope } from '../remote-prefs';
+import { isRemoteScope, isValidRemoteTimeZone, timeZoneSqlPattern } from '../remote-prefs';
+import { COUNTRY_OPTIONS, countryLabel, workFromCountryLocationPattern, workFromCountryPattern, workFromSqlPattern } from '../countries';
+
+export { COUNTRY_OPTIONS, countryLabel };
 import type {
   ApplicationStatus,
   JobMatch,
@@ -51,6 +54,10 @@ export interface JobSearchParams {
   company?: string;
   /** Remote eligibility read from the listing text. */
   remoteScope?: RemoteScope | '';
+  /** Country the applicant wants to work from. Keeps worldwide listings and listings open to that country or region. */
+  workFrom?: string;
+  /** Time zone (UTC+N) to match against time zones written in the listing, within two hours. */
+  timeZone?: string;
   minSalaryAnnual?: number | null;
   postedDays?: number | null;
   sort?: JobSort;
@@ -81,36 +88,6 @@ export interface JobFacets {
   currencies: Array<{ value: string; count: number }>;
 }
 
-/**
- * Country filters match country names, regions, and common state/province codes
- * in the listing location text. Listings rarely store a structured country, so
- * treat these filters as a match on the location text, not verified geography.
- */
-export const COUNTRY_OPTIONS: Array<{ value: string; label: string; pattern: string }> = [
-  // Patterns must work in both POSIX (PostgreSQL ~*) and JavaScript regex, so they use explicit boundaries instead of \b (\\y in Postgres).
-  { value: 'us', label: 'United States', pattern: '(united states|(^|[^a-z0-9])usa([^a-z0-9]|$)|(^|[^a-z0-9])u\\.s\\.|,\\s*(al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)([^a-z0-9]|$))' },
-  { value: 'ca', label: 'Canada', pattern: '(canada|,\\s*(on|qc|bc|ab|mb|sk|ns|nb|pe|yt|nt|nu)([^a-z0-9]|$))' },
-  { value: 'uk', label: 'United Kingdom', pattern: '(united kingdom|(^|[^a-z0-9])uk([^a-z0-9]|$)|england|scotland|wales|northern ireland)' },
-  { value: 'au', label: 'Australia', pattern: '(australia|,\\s*(nsw|vic|qld|wa|sa|tas|act|nt)([^a-z0-9]|$))' },
-  { value: 'de', label: 'Germany', pattern: '(germany|deutschland|berlin|munich|münchen|frankfurt|hamburg)' },
-  { value: 'fr', label: 'France', pattern: '(france|paris|lyon|marseille|toulouse)' },
-  { value: 'nl', label: 'Netherlands', pattern: '(netherlands|amsterdam|rotterdam|utrecht)' },
-  { value: 'in', label: 'India', pattern: '(india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|chennai|gurgaon|noida|kolkata)' },
-  { value: 'es', label: 'Spain', pattern: '(spain|españa|espana|madrid|barcelona|valencia)' },
-  { value: 'it', label: 'Italy', pattern: '(italy|italia|milan|rome|roma|turin)' },
-  { value: 'pl', label: 'Poland', pattern: '(poland|polska|warsaw|warszawa|krakow|kraków|wroclaw|wrocław)' },
-  { value: 'br', label: 'Brazil', pattern: '(brazil|brasil|são paulo|sao paulo|rio de janeiro)' },
-  { value: 'mx', label: 'Mexico', pattern: '(mexico|méxico|mexico city|guadalajara|monterrey)' },
-  { value: 'sg', label: 'Singapore', pattern: '(singapore)' },
-  { value: 'jp', label: 'Japan', pattern: '(japan|tokyo|osaka)' },
-  { value: 'ch', label: 'Switzerland', pattern: '(switzerland|zurich|zürich|geneva|basel)' },
-  { value: 'se', label: 'Sweden', pattern: '(sweden|stockholm|gothenburg)' },
-  { value: 'ie', label: 'Ireland', pattern: '(ireland|dublin|galway|cork)' },
-];
-
-export function countryLabel(value: string): string {
-  return COUNTRY_OPTIONS.find((c) => c.value === value)?.label ?? value;
-}
 
 const VALID_EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'FREELANCE', 'INTERNSHIP', 'APPRENTICESHIP', 'TEMPORARY', 'VOLUNTEER', 'OTHER'];
 const VALID_LEVELS = ['ENTRY', 'MID', 'SENIOR', 'LEAD', 'EXECUTIVE', 'INTERNSHIP', 'APPRENTICESHIP', 'UNKNOWN'];
@@ -145,6 +122,8 @@ export function parseJobQuery(sp: URLSearchParams): JobSearchParams {
   const sort: JobSort = rawSort === 'match' || rawSort === 'salary' ? rawSort : 'recent';
   const category = sp.get('category') as FeedCategoryId | null;
   const workplace = sp.get('workplace') || '';
+  const workFromRaw = (sp.get('workFrom') || '').trim().toLowerCase();
+  const tzRaw = (sp.get('tz') || '').trim();
   return {
     q: (sp.get('q') || '').trim().slice(0, 120),
     location: (sp.get('location') || '').trim().slice(0, 100),
@@ -158,6 +137,8 @@ export function parseJobQuery(sp: URLSearchParams): JobSearchParams {
     currency: (sp.get('currency') || '').trim().toUpperCase().slice(0, 3),
     company: (sp.get('company') || '').trim().slice(0, 100),
     remoteScope: isRemoteScope(sp.get('scope')) ? (sp.get('scope') as RemoteScope) : '',
+    workFrom: COUNTRY_OPTIONS.some((c) => c.value === workFromRaw) ? workFromRaw : '',
+    timeZone: tzRaw && isValidRemoteTimeZone(tzRaw) ? tzRaw : '',
     minSalaryAnnual,
     postedDays: num('posted'),
     sort,
@@ -181,6 +162,8 @@ export function paramsToQueryString(params: JobSearchParams): string {
   if (params.currency) sp.set('currency', params.currency);
   if (params.company) sp.set('company', params.company);
   if (params.remoteScope) sp.set('scope', params.remoteScope);
+  if (params.workFrom) sp.set('workFrom', params.workFrom);
+  if (params.timeZone) sp.set('tz', params.timeZone);
   if (params.minSalaryAnnual) sp.set('minSalary', String(params.minSalaryAnnual));
   if (params.postedDays) sp.set('posted', String(params.postedDays));
   if (params.sort) sp.set('sort', params.sort);
@@ -304,6 +287,37 @@ export function buildWhere(params: JobSearchParams, profile?: UserProfile | null
   if (params.currency) conds.push(eq(jobs.salaryCurrency, params.currency.toUpperCase()));
   if (params.company) conds.push(ilike(jobs.companyName, `%${escapeLike(params.company)}%`));
   if (params.remoteScope && isRemoteScope(params.remoteScope)) conds.push(eq(jobs.remoteScope, params.remoteScope));
+
+  // "Work from my country": worldwide listings, listings whose region is not
+  // stated, and listings that name the user's country or a region covering it.
+  if (params.workFrom) {
+    const code = params.workFrom.toLowerCase();
+    const countryTextPattern = workFromCountryPattern(code);
+    const countryLocationPattern = workFromCountryLocationPattern(code);
+    const regionPattern = workFromSqlPattern(code);
+    if (countryTextPattern && countryLocationPattern && regionPattern) {
+      const haystack = sql`(${jobs.location} || ' ' || left(${jobs.description}, 4000))`;
+      conds.push(
+        or(
+          eq(jobs.remoteScope, 'WORLDWIDE'),
+          eq(jobs.remoteScope, 'UNKNOWN'),
+          and(
+            eq(jobs.remoteScope, 'COUNTRY'),
+            or(sql`${jobs.location} ~* ${countryLocationPattern}`, sql`${haystack} ~* ${countryTextPattern}`)!,
+          ),
+          and(eq(jobs.remoteScope, 'REGION'), sql`${haystack} ~* ${regionPattern}`),
+        )!,
+      );
+    }
+  }
+
+  // Time zone overlap: the listing mentions a time zone near the chosen one.
+  if (params.timeZone && isValidRemoteTimeZone(params.timeZone)) {
+    const tzPattern = timeZoneSqlPattern(params.timeZone);
+    if (tzPattern) {
+      conds.push(sql`(${jobs.location} || ' ' || ${jobs.title} || ' ' || left(${jobs.description}, 6000)) ~* ${tzPattern}`);
+    }
+  }
 
   if (params.category === 'remote' && wp !== 'REMOTE') {
     conds.push(or(eq(jobs.isRemote, true), eq(jobs.workplaceType, 'REMOTE'))!);

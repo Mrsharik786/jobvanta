@@ -6,12 +6,15 @@ import {
   ArrowLeft, BadgeCheck, Briefcase, Building2, CalendarDays, CheckCircle2, Clock, ExternalLink, GraduationCap, Lightbulb, MapPin, ShieldAlert, Sparkles, Wallet, XCircle,
 } from 'lucide-react';
 import { getDb } from '@/db';
-import { applications, resumes } from '@/db/schema';
+import { applications, jobs, resumes } from '@/db/schema';
 import { requireUser } from '@/lib/auth';
+import { companySlug } from '@/lib/company';
+import { explainRemoteScope } from '@/lib/remote-prefs';
 import { getJobById } from '@/lib/jobs/search';
 import { AppShell } from '@/components/AppShell';
 import { AITools } from '@/components/AITools';
 import { JobActions } from '@/components/JobActions';
+import { RemoteScopeFeedback } from '@/components/RemoteScopeFeedback';
 import { SaveButton } from '@/components/SaveButton';
 import { Alert, CompanyAvatar, MatchRing, ScoreBar } from '@/components/ui';
 import { EDUCATION_LABELS, EMPLOYMENT_TYPE_LABELS, EXPERIENCE_LABELS, WORKPLACE_LABELS, formatDate, formatSalary, timeAgo } from '@/lib/utils';
@@ -33,10 +36,19 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   if (!found) notFound();
   const { job, company } = found;
   const db = await getDb();
-  const [appRows, resumeRows] = await Promise.all([
+  const isRemoteJob = job.isRemote || job.workplaceType === 'REMOTE';
+  const [appRows, resumeRows, duplicateRows] = await Promise.all([
     db.select().from(applications).where(and(eq(applications.userId, user.id), eq(applications.jobId, job.id))).limit(1),
     db.select({ id: resumes.id, title: resumes.name, isPrimary: resumes.isPrimary }).from(resumes).where(eq(resumes.userId, user.id)),
+    isRemoteJob
+      ? db
+          .select({ id: jobs.id, sourceName: jobs.sourceName, sourceUrl: jobs.sourceUrl, companyName: jobs.companyName })
+          .from(jobs)
+          .where(and(eq(jobs.duplicateOfId, job.id), eq(jobs.status, 'DUPLICATE')))
+          .limit(8)
+      : Promise.resolve([]),
   ]);
+  const scopeEvidence = isRemoteJob ? explainRemoteScope(job) : null;
   const app = appRows[0] ? { id: appRows[0].id, status: appRows[0].status, coverLetter: appRows[0].coverLetter } : null;
   const canApply = user.role !== 'EMPLOYER';
   const salary = formatSalary(job);
@@ -56,6 +68,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     ...(salary ? [{ icon: Wallet, label: 'Salary', value: salary }] : []),
     ...(job.minYears > 0 ? [{ icon: Clock, label: 'Minimum experience', value: `${job.minYears} year${job.minYears === 1 ? '' : 's'}` }] : []),
     { icon: CalendarDays, label: 'Posted', value: job.postedAt ? formatDate(job.postedAt) : 'Date not stated' },
+    ...(job.expiresAt ? [{ icon: CalendarDays, label: 'Closing date', value: formatDate(job.expiresAt) }] : []),
+    { icon: Clock, label: 'Last checked', value: timeAgo(job.lastCheckedAt) },
   ];
 
   return (
@@ -105,6 +119,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             </div>
           </section>
 
+          {isRemoteJob && (
+            <RemoteScopeFeedback
+              jobId={job.id}
+              currentScope={job.remoteScope}
+              evidence={scopeEvidence?.evidence ?? null}
+              evidenceSource={scopeEvidence?.source ?? null}
+            />
+          )}
+
           {/* Description */}
           <section className="card p-5 sm:p-7">
             <h2 className="font-display text-xl font-extrabold tracking-tight text-ink">About the role</h2>
@@ -153,9 +176,23 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           <section className="rounded-2xl border border-line bg-card/60 p-5 text-xs leading-relaxed text-muted">
             <p className="mb-1.5 flex items-center gap-1.5 font-bold text-ink"><ShieldAlert size={14} /> Listing source and safety</p>
             <p>
-              This listing was {job.source === 'employer' ? 'posted directly by the employer on JOBVANTA' : <>discovered from <strong className="text-ink">{job.sourceName || job.source}</strong>, a public or official job source</>} and was last seen {timeAgo(job.lastSeenAt)}. JOBVANTA does not guarantee that a listing is genuine or still open. Never share bank details, pay for a job, or buy equipment before checking with the employer.{' '}
+              This listing was {job.source === 'employer' ? 'posted directly by the employer on JOBVANTA' : <>discovered from <strong className="text-ink">{job.sourceName || job.source}</strong>, a public or official job source</>}, last seen {timeAgo(job.lastSeenAt)}, and last checked {timeAgo(job.lastCheckedAt)}. JOBVANTA does not guarantee that a listing is genuine or still open. Never share bank details, pay for a job, or buy equipment before checking with the employer.{' '}
               <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="link">View original listing <ExternalLink size={11} className="inline" /></a>
             </p>
+            {duplicateRows.length > 0 && (
+              <p className="mt-2 border-t border-line pt-2">
+                This role is also listed on{' '}
+                {duplicateRows.map((dup, index) => (
+                  <span key={dup.id}>
+                    {index > 0 ? ', ' : ''}
+                    <a href={dup.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="link">
+                      {dup.sourceName || 'another source'}
+                    </a>
+                  </span>
+                ))}
+                . JOBVANTA shows one card for the same role to avoid duplicates.
+              </p>
+            )}
           </section>
         </div>
 
@@ -285,6 +322,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             {company?.description && <p className="mt-3 text-xs leading-relaxed text-muted line-clamp-5">{company.description}</p>}
             {company?.website && (
               <a href={company.website} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline">Visit company website <ExternalLink size={12} /></a>
+            )}
+            {isRemoteJob && (
+              <p className="mt-2">
+                <Link href={`/nomad/companies/${companySlug(companyName)}`} className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline">
+                  View {companyName} remote company page →
+                </Link>
+              </p>
             )}
             {company?.location && <p className="mt-2 text-xs text-muted">Headquarters: {company.location}{company.size ? ` · ${company.size} employees` : ''}</p>}
           </section>

@@ -1,4 +1,7 @@
 import type { RemoteScope } from './types';
+import { COUNTRY_OPTIONS, REMOTE_REGION_PATTERNS, workFromCountryLocationPattern, workFromCountryPattern, workFromRegionPatterns } from './countries';
+
+export type { RemoteScope } from './types';
 
 /**
  * Client-safe remote-work helpers: eligibility labels, remote preferences, and
@@ -113,6 +116,66 @@ const COUNTRY_CONTEXT_RE = new RegExp(
   'i',
 );
 
+function evidenceSnippet(text: string, index: number, length: number): string {
+  const before = text.slice(0, index);
+  const lineStart = Math.max(before.lastIndexOf('\n'), before.lastIndexOf('. ')) + 1;
+  let lineEnd = text.indexOf('\n', index + length);
+  if (lineEnd === -1) lineEnd = text.length;
+  const dot = text.indexOf('. ', index + length);
+  if (dot !== -1 && dot < lineEnd) lineEnd = dot + 1;
+  const out = text.slice(lineStart, lineEnd).replace(/\s+/g, ' ').trim();
+  return out.length > 200 ? `${out.slice(0, 197).trim()}…` : out;
+}
+
+export interface RemoteScopeEvidence {
+  scope: RemoteScope;
+  /** Words from the listing that set the label. */
+  evidence: string | null;
+  source: 'location' | 'description' | 'title' | null;
+}
+
+function matchEvidence(re: RegExp, source: string, max = 4000): { evidence: string; index: number } | null {
+  const slice = source.slice(0, max);
+  const m = re.exec(slice);
+  if (!m || m.index == null) return null;
+  return { evidence: evidenceSnippet(slice, m.index, m[0].length), index: m.index };
+}
+
+/**
+ * Read remote eligibility from the listing's location text first, then from
+ * clear hiring statements in the description. It never guesses: listings that
+ * only say "Remote" stay UNKNOWN. The evidence shows the exact listing words.
+ */
+export function explainRemoteScope(input: {
+  location?: string | null;
+  description?: string | null;
+  title?: string | null;
+}): RemoteScopeEvidence {
+  const location = (input.location || '').trim();
+  if (location) {
+    if (WORLDWIDE_LOCATION_RE.test(location)) return { scope: 'WORLDWIDE', evidence: location.slice(0, 200), source: 'location' };
+    if (REGION_LOCATION_RE.test(location)) return { scope: 'REGION', evidence: location.slice(0, 200), source: 'location' };
+    if (COUNTRY_LOCATION_RE.test(location)) return { scope: 'COUNTRY', evidence: location.slice(0, 200), source: 'location' };
+  }
+  const description = input.description || '';
+  const title = input.title || '';
+  for (const re of WORLDWIDE_TEXT_RES) {
+    const inDesc = matchEvidence(re, description);
+    if (inDesc) return { scope: 'WORLDWIDE', evidence: inDesc.evidence, source: 'description' };
+    const inTitle = matchEvidence(re, title, 180);
+    if (inTitle) return { scope: 'WORLDWIDE', evidence: inTitle.evidence, source: 'title' };
+  }
+  const regionDesc = matchEvidence(REGION_CONTEXT_RE, description);
+  if (regionDesc) return { scope: 'REGION', evidence: regionDesc.evidence, source: 'description' };
+  const regionTitle = matchEvidence(REGION_CONTEXT_RE, title, 180);
+  if (regionTitle) return { scope: 'REGION', evidence: regionTitle.evidence, source: 'title' };
+  const countryDesc = matchEvidence(COUNTRY_CONTEXT_RE, description);
+  if (countryDesc) return { scope: 'COUNTRY', evidence: countryDesc.evidence, source: 'description' };
+  const countryTitle = matchEvidence(COUNTRY_CONTEXT_RE, title, 180);
+  if (countryTitle) return { scope: 'COUNTRY', evidence: countryTitle.evidence, source: 'title' };
+  return { scope: 'UNKNOWN', evidence: null, source: null };
+}
+
 /**
  * Read remote eligibility from the listing's location text first, then from
  * clear hiring statements in the description. It never guesses: listings that
@@ -123,34 +186,12 @@ export function inferRemoteScope(input: {
   description?: string | null;
   title?: string | null;
 }): RemoteScope {
-  const location = (input.location || '').trim();
-  if (location) {
-    if (WORLDWIDE_LOCATION_RE.test(location)) return 'WORLDWIDE';
-    if (REGION_LOCATION_RE.test(location)) return 'REGION';
-    if (COUNTRY_LOCATION_RE.test(location)) return 'COUNTRY';
-  }
-  const text = `${input.title || ''}\n${(input.description || '').slice(0, 4000)}`;
-  if (WORLDWIDE_TEXT_RES.some((re) => re.test(text))) return 'WORLDWIDE';
-  if (REGION_CONTEXT_RE.test(text)) return 'REGION';
-  if (COUNTRY_CONTEXT_RE.test(text)) return 'COUNTRY';
-  return 'UNKNOWN';
+  return explainRemoteScope(input).scope;
 }
 
-const REGION_MATCH_RES: Record<string, RegExp> = {
-  us: new RegExp(
-    `(united states|(^|[^a-z0-9])usa([^a-z0-9]|$)|(^|[^a-z0-9])u\\.s\\.|\\bus[- ]based\\b|\\bus[- ]only\\b|\\bremote[- ,(]+us\\b|\\b(?:in|within|across) the us\\b|,\\s*(${STATE_CODES})([^a-z0-9]|$))`,
-    'i',
-  ),
-  ca: new RegExp(`(canada|,\\s*(on|qc|bc|ab|mb|sk|ns|nb|pe|yt|nt|nu)([^a-z0-9]|$))`, 'i'),
-  uk: /(united kingdom|england|scotland|wales|northern ireland|(^|[^a-z0-9])uk([^a-z0-9]|$))/i,
-  eu: /(europe|european union|emea|eea|(^|[^a-z0-9])eu([^a-z0-9]|$)|europe[- ]based)/i,
-  au: /(australia|new zealand|\banz\b)/i,
-  in: /(india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|chennai)/i,
-  latam: /(latam|latin america|south america|central america|brazil|mexico|argentina|colombia|chile|peru)/i,
-  apac: /(apac|asia|asia[- ]pacific|southeast asia|oceania|japan|singapore|australia|new zealand|india|korea|taiwan|hong kong|philippines|indonesia|vietnam|thailand|malaysia)/i,
-  africa: /(africa|nigeria|kenya|south africa|ghana|egypt|morocco)/i,
-  'middle-east': /(middle east|\bmena\b|\bgcc\b|\buae\b|united arab emirates|saudi arabia|israel|turkey|türkiye)/i,
-};
+const REGION_MATCH_RES: Record<string, RegExp> = Object.fromEntries(
+  Object.entries(REMOTE_REGION_PATTERNS).map(([key, pattern]) => [key, new RegExp(pattern, 'i')]),
+);
 
 /** True when the listing text mentions the user's saved remote region. */
 export function remoteRegionMatches(
@@ -174,8 +215,107 @@ export function detectTimeZoneHints(text: string): string[] {
   for (const m of source.matchAll(/\b(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::\d{2})?\b/gi)) {
     found.add(`UTC${m[1]}${m[2]}`);
   }
-  for (const m of source.matchAll(/\b(CET|CEST|EET|EEST|WET|WEST|BST|EST|EDT|CST|CDT|MST|MDT|PST|PDT|IST|AEST|AEDT|ACST|JST|SGT|KST|HKT)\b/g)) {
+  for (const m of source.matchAll(/\b(CET|CEST|EET|EEST|WET|WEST|BST|EST|EDT|MST|MDT|PST|PDT|AEST|AEDT|ACST|ACDT|JST|SGT|KST|HKT|NZST|NZDT)\b/g)) {
     found.add(m[1]!.toUpperCase());
   }
   return Array.from(found).slice(0, 5);
+}
+
+/** Known UTC offsets (in whole hours) for clear time zone names. Ambiguous names (CST, IST) are left out. */
+export const TIMEZONE_ABBREVIATION_OFFSETS: Record<string, number[]> = {
+  WET: [0, 1],
+  WEST: [1],
+  BST: [1],
+  CET: [1, 2],
+  CEST: [2],
+  EET: [2, 3],
+  EEST: [3],
+  EST: [-5],
+  EDT: [-4],
+  MST: [-7],
+  MDT: [-6],
+  PST: [-8],
+  PDT: [-7],
+  AEST: [10, 11],
+  AEDT: [11],
+  ACST: [9, 10],
+  ACDT: [10, 11],
+  JST: [9],
+  KST: [9],
+  HKT: [8],
+  SGT: [8],
+  NZST: [12],
+  NZDT: [13],
+};
+
+export function utcOffsetHours(value: string): number | null {
+  const m = /^UTC([+-])(\d{1,2})$/.exec((value || '').trim());
+  if (!m) return null;
+  const n = Number(m[1] === '-' ? -1 : 1) * Number(m[2]);
+  return Number.isFinite(n) && n >= -12 && n <= 14 ? n : null;
+}
+
+/** True when the text mentions a time zone within the tolerance (hours) of the target. */
+export function timeZoneOverlapMatches(targetValue: string, text: string, tolerance = 2): boolean {
+  const target = utcOffsetHours(targetValue);
+  if (target == null || !text) return false;
+  for (const hint of detectTimeZoneHints(text)) {
+    const direct = utcOffsetHours(hint);
+    if (direct != null && Math.abs(direct - target) <= tolerance) return true;
+    const offsets = TIMEZONE_ABBREVIATION_OFFSETS[hint];
+    if (offsets && offsets.some((o) => Math.abs(o - target) <= tolerance)) return true;
+  }
+  return false;
+}
+
+/** SQL regex (PostgreSQL ~*) that matches time zone mentions near the target. */
+export function timeZoneSqlPattern(targetValue: string, tolerance = 2): string | null {
+  const target = utcOffsetHours(targetValue);
+  if (target == null) return null;
+  const allowed: number[] = [];
+  for (let o = Math.max(-12, target - tolerance); o <= Math.min(14, target + tolerance); o += 1) allowed.push(o);
+  const parts: string[] = [];
+  for (const off of allowed) {
+    const sign = off < 0 ? '-' : '\\+';
+    parts.push(`(UTC|GMT)\\s*${sign}\\s*0?${Math.abs(off)}([^0-9]|$)`);
+  }
+  for (const [abbr, offsets] of Object.entries(TIMEZONE_ABBREVIATION_OFFSETS)) {
+    if (offsets.some((o) => allowed.includes(o))) parts.push(`(^|[^A-Za-z])${abbr}([^A-Za-z]|$)`);
+  }
+  return `(${parts.join('|')})`;
+}
+
+export type RemoteWorkFit = 'ELIGIBLE' | 'CHECK';
+
+/**
+ * Read whether a remote listing appears open to applicants from a country.
+ * ELIGIBLE means the listing says worldwide or names the user's country or
+ * region. CHECK means the listing does not state its hiring region. Null means
+ * the listing names a different region only (so it is hidden when filtering).
+ */
+export function remoteWorkFit(
+  job: { location?: string | null; title?: string | null; description?: string | null; remoteScope?: RemoteScope | null },
+  countryCode: string,
+): RemoteWorkFit | null {
+  const country = COUNTRY_OPTIONS.find((c) => c.value === countryCode);
+  if (!country) return null;
+  const scope = job.remoteScope || 'UNKNOWN';
+  if (scope === 'WORLDWIDE') return 'ELIGIBLE';
+  if (scope === 'UNKNOWN') return 'CHECK';
+  const loc = job.location || '';
+  if (WORLDWIDE_LOCATION_RE.test(loc)) return 'ELIGIBLE';
+  const text = `${loc}\n${job.title || ''}\n${(job.description || '').slice(0, 4000)}`;
+  const countryPattern = workFromCountryPattern(countryCode) ?? country.pattern;
+  const locationPattern = workFromCountryLocationPattern(countryCode) ?? country.pattern;
+  if (new RegExp(locationPattern, 'i').test(loc) || new RegExp(countryPattern, 'i').test(text)) return 'ELIGIBLE';
+  if (scope === 'REGION') {
+    for (const pattern of workFromRegionPatterns(countryCode)) {
+      if (new RegExp(pattern, 'i').test(text)) return 'ELIGIBLE';
+    }
+  }
+  return null;
+}
+
+export function remoteWorkFitLabel(fit: RemoteWorkFit, countryName: string): string {
+  return fit === 'ELIGIBLE' ? `Open to ${countryName}` : 'Check hiring region';
 }

@@ -46,6 +46,7 @@ export function jobRowToRecord(row: JobRow): JobRecord {
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
     discoveredAt: row.discoveredAt.toISOString(),
     lastSeenAt: row.lastSeenAt.toISOString(),
+    lastCheckedAt: row.lastCheckedAt.toISOString(),
     isActive: row.isActive,
     status: row.status,
     employerId: row.employerId,

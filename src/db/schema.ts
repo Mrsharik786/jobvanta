@@ -154,6 +154,10 @@ export const jobs = pgTable(
     status: text('status').notNull().default('ACTIVE'),
     employerId: uuid('employer_id').references(() => companies.id, { onDelete: 'set null' }),
     fingerprint: text('fingerprint').notNull(),
+    /** Conservative cross-source duplicate key (company + role + hiring location). */
+    dedupeKey: text('dedupe_key').notNull().default(''),
+    /** When this row is a duplicate copy, the active listing that represents the role. */
+    duplicateOfId: uuid('duplicate_of_id'),
     ...timestamps,
   },
   (t) => [
@@ -164,6 +168,8 @@ export const jobs = pgTable(
     index('jobs_employer_idx').on(t.employerId),
     index('jobs_source_idx').on(t.source),
     index('jobs_remote_scope_idx').on(t.remoteScope),
+    index('jobs_dedupe_key_idx').on(t.dedupeKey),
+    index('jobs_duplicate_of_idx').on(t.duplicateOfId),
     index('jobs_location_idx').on(t.location),
     index('jobs_title_idx').on(t.title),
   ],
@@ -389,9 +395,24 @@ export const savedSearches = pgTable(
   (t) => [index('saved_searches_user_idx').on(t.userId), index('saved_searches_alerts_idx').on(t.alertsEnabled)],
 );
 
-export const companyMembers = pgTable(
-  'company_members',
+export const companyFollows = pgTable(
+  'company_follows',
   {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    companyKey: text('company_key').notNull(),
+    companyName: text('company_name').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('company_follows_user_key_unique').on(t.userId, t.companyKey),
+    index('company_follows_key_idx').on(t.companyKey),
+  ],
+);
+
+export const companyMembers = pgTable('company_members', {
     id: uuid('id').primaryKey().defaultRandom(),
     companyId: uuid('company_id')
       .notNull()

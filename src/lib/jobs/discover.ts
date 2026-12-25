@@ -2,9 +2,10 @@ import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { discoveryRuns, jobs, platformSettings, type JobRow } from '@/db/schema';
 import { invalidateSearchCache } from '@/lib/cache';
-import { notifyJobClosed, notifySavedJobUpdated, notifySavedSearchMatches, notifyUsersAboutNewJobs } from '@/lib/notifications';
+import { notifyCompanyFollowers, notifyJobClosed, notifySavedJobUpdated, notifySavedSearchMatches, notifyUsersAboutNewJobs } from '@/lib/notifications';
 import { JOB_ADAPTERS, getAdapter } from './adapters';
 import { isValidHttpUrl } from './normalize';
+import { buildDedupeKey } from '@/lib/company';
 import type { NormalizedJob } from '@/lib/types';
 
 export interface DiscoverySourceResult {
@@ -38,20 +39,46 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+type ExistingJob = {
+  id: string;
+  source: string;
+  sourceId: string;
+  fingerprint: string;
+  status: string;
+  title: string;
+  companyName: string;
+  location: string;
+  dedupeKey: string;
+};
+
 async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedAt: Date): Promise<{ inserted: string[]; updated: number; skipped: number; changedForNotify: Array<{ job: JobRow; changes: string[] }>; seenIds: Set<string> }> {
   const db = await getDb();
   const now = new Date();
   const existingAll = await db
-    .select({ id: jobs.id, source: jobs.source, sourceId: jobs.sourceId, fingerprint: jobs.fingerprint, status: jobs.status, title: jobs.title, companyName: jobs.companyName })
+    .select({
+      id: jobs.id,
+      source: jobs.source,
+      sourceId: jobs.sourceId,
+      fingerprint: jobs.fingerprint,
+      status: jobs.status,
+      title: jobs.title,
+      companyName: jobs.companyName,
+      location: jobs.location,
+      dedupeKey: jobs.dedupeKey,
+    })
     .from(jobs);
-  const sameSource = new Map<string, (typeof existingAll)[number]>();
-  const fingerprints = new Map<string, (typeof existingAll)[number]>();
-  const sourceIdsForFingerprintCheck = new Set<string>();
-  for (const row of existingAll) {
+  const sameSource = new Map<string, ExistingJob>();
+  const fingerprints = new Map<string, ExistingJob>();
+  const primaryByDedupe = new Map<string, ExistingJob>();
+  for (const rawRow of existingAll) {
+    const key = buildDedupeKey(rawRow.companyName, rawRow.title, rawRow.location);
+    const row: ExistingJob = { ...rawRow, dedupeKey: rawRow.dedupeKey || key };
     if (row.source === source) sameSource.set(row.sourceId, row);
-    // Only live listings block a duplicate. If the first copy closes, another
-    // source that still lists the same role can insert it again.
-    if (row.status === 'ACTIVE' || row.status === 'PENDING') fingerprints.set(row.fingerprint, row);
+    // Only live listings block a duplicate.
+    if (row.status === 'ACTIVE' || row.status === 'PENDING') {
+      fingerprints.set(row.fingerprint, row);
+      if (!primaryByDedupe.has(key)) primaryByDedupe.set(key, row);
+    }
   }
 
   const insertedIds: string[] = [];
@@ -72,6 +99,7 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
       description: raw.description.slice(0, 14000),
       location: (raw.location || 'Location not specified').slice(0, 200),
     };
+    const dedupeKey = normalized.dedupeKey || buildDedupeKey(normalized.companyName, normalized.title, normalized.location);
     const existing = sameSource.get(normalized.sourceId);
     if (existing) {
       if (existing.status === 'REMOVED') {
@@ -111,9 +139,11 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
         expiresAt: normalized.expiresAt ?? null,
         lastSeenAt: now,
         lastCheckedAt: now,
-        isActive: true,
+        // Duplicate copies stay hidden until reconcileDuplicates links or promotes them.
+        isActive: existing.status !== 'DUPLICATE',
         status: existing.status === 'CLOSED' || existing.status === 'PENDING' ? 'ACTIVE' : existing.status,
         fingerprint: normalized.fingerprint,
+        dedupeKey,
         updatedAt: now,
       };
       const previous = await db.select().from(jobs).where(eq(jobs.id, existing.id)).limit(1);
@@ -131,62 +161,76 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
       continue;
     }
 
-    const fp = fingerprints.get(normalized.fingerprint);
-    if (fp) {
-      // Cross-source or re-posted duplicate: keep the first listing, skip this copy.
+    // Find a live listing that already represents this role. A matching dedupe
+    // key catches cross-source copies (Remote OK + Himalayas + company site);
+    // the older fingerprint check remains as a fallback.
+    const keyPrimary = primaryByDedupe.get(dedupeKey);
+    const fpPrimary = fingerprints.get(normalized.fingerprint);
+    const primary = keyPrimary ?? fpPrimary;
+    const baseValues = {
+      source: normalized.source,
+      sourceId: normalized.sourceId,
+      sourceName: normalized.sourceName,
+      sourceUrl: normalized.sourceUrl,
+      applicationUrl: normalized.applicationUrl,
+      title: normalized.title,
+      companyName: normalized.companyName,
+      companyLogo: normalized.companyLogo ?? null,
+      description: normalized.description,
+      location: normalized.location,
+      isRemote: normalized.isRemote,
+      workplaceType: normalized.workplaceType,
+      remoteScope: normalized.remoteScope ?? 'UNKNOWN',
+      employmentType: normalized.employmentType,
+      experienceLevel: normalized.experienceLevel,
+      educationRequirement: normalized.educationRequirement,
+      minYears: normalized.minYears,
+      salaryMin: normalized.salaryMin ?? null,
+      salaryMax: normalized.salaryMax ?? null,
+      salaryCurrency: normalized.salaryCurrency ?? null,
+      salaryPeriod: normalized.salaryPeriod ?? null,
+      salaryRaw: normalized.salaryRaw ?? null,
+      salaryAnnualUsdMin: normalized.salaryAnnualUsdMin ?? null,
+      salaryAnnualUsdMax: normalized.salaryAnnualUsdMax ?? null,
+      skillsRequired: normalized.skillsRequired,
+      skillsPreferred: normalized.skillsPreferred,
+      requirements: normalized.requirements,
+      benefits: normalized.benefits,
+      industry: normalized.industry,
+      category: normalized.category,
+      tags: normalized.tags,
+      postedAt: normalized.postedAt ?? null,
+      expiresAt: normalized.expiresAt ?? null,
+      discoveredAt: now,
+      lastSeenAt: now,
+      lastCheckedAt: now,
+      fingerprint: normalized.fingerprint,
+      dedupeKey,
+    };
+    if (primary) {
+      if (primary.source === normalized.source) {
+        // Same source reposted the role under a new id: keep the first record.
+        skipped += 1;
+        continue;
+      }
+      // Cross-source copy: store it hidden and linked to the primary listing.
+      await db
+        .insert(jobs)
+        .values({ ...baseValues, isActive: false, status: 'DUPLICATE', duplicateOfId: primary.id })
+        .onConflictDoNothing();
       skipped += 1;
       continue;
     }
 
     const insertedRows = await db
       .insert(jobs)
-      .values({
-        source: normalized.source,
-        sourceId: normalized.sourceId,
-        sourceName: normalized.sourceName,
-        sourceUrl: normalized.sourceUrl,
-        applicationUrl: normalized.applicationUrl,
-        title: normalized.title,
-        companyName: normalized.companyName,
-        companyLogo: normalized.companyLogo ?? null,
-        description: normalized.description,
-        location: normalized.location,
-        isRemote: normalized.isRemote,
-        workplaceType: normalized.workplaceType,
-        remoteScope: normalized.remoteScope ?? 'UNKNOWN',
-        employmentType: normalized.employmentType,
-        experienceLevel: normalized.experienceLevel,
-        educationRequirement: normalized.educationRequirement,
-        minYears: normalized.minYears,
-        salaryMin: normalized.salaryMin ?? null,
-        salaryMax: normalized.salaryMax ?? null,
-        salaryCurrency: normalized.salaryCurrency ?? null,
-        salaryPeriod: normalized.salaryPeriod ?? null,
-        salaryRaw: normalized.salaryRaw ?? null,
-        salaryAnnualUsdMin: normalized.salaryAnnualUsdMin ?? null,
-        salaryAnnualUsdMax: normalized.salaryAnnualUsdMax ?? null,
-        skillsRequired: normalized.skillsRequired,
-        skillsPreferred: normalized.skillsPreferred,
-        requirements: normalized.requirements,
-        benefits: normalized.benefits,
-        industry: normalized.industry,
-        category: normalized.category,
-        tags: normalized.tags,
-        postedAt: normalized.postedAt ?? null,
-        expiresAt: normalized.expiresAt ?? null,
-        discoveredAt: now,
-        lastSeenAt: now,
-        lastCheckedAt: now,
-        isActive: true,
-        status: 'ACTIVE',
-        fingerprint: normalized.fingerprint,
-      })
+      .values({ ...baseValues, isActive: true, status: 'ACTIVE', duplicateOfId: null })
       .onConflictDoNothing()
       .returning({ id: jobs.id });
     if (insertedRows[0]) {
       insertedIds.push(insertedRows[0].id);
       seenIds.add(insertedRows[0].id);
-      fingerprints.set(normalized.fingerprint, {
+      const insertedRow: ExistingJob = {
         id: insertedRows[0].id,
         source: normalized.source,
         sourceId: normalized.sourceId,
@@ -194,14 +238,109 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
         status: 'ACTIVE',
         title: normalized.title,
         companyName: normalized.companyName,
-      });
+        location: normalized.location,
+        dedupeKey,
+      };
+      fingerprints.set(normalized.fingerprint, insertedRow);
+      primaryByDedupe.set(dedupeKey, insertedRow);
     } else {
       skipped += 1;
     }
   }
   void runStartedAt;
-  void sourceIdsForFingerprintCheck;
   return { inserted: insertedIds, updated, skipped, changedForNotify, seenIds };
+}
+
+interface ReconcileRow {
+  id: string;
+  source: string;
+  title: string;
+  companyName: string;
+  location: string;
+  status: string;
+  isActive: boolean;
+  dedupeKey: string;
+  duplicateOfId: string | null;
+  lastSeenAt: Date;
+  discoveredAt: Date;
+  employerId: string | null;
+  salaryAnnualUsdMax: number | null;
+  descLen: number;
+}
+
+function pickPrimary(rows: ReconcileRow[]): ReconcileRow {
+  const score = (row: ReconcileRow) =>
+    (row.employerId ? 8 : 0) + (row.salaryAnnualUsdMax ? 4 : 0) + (row.descLen > 400 ? 2 : 0) + (row.status === 'ACTIVE' ? 1 : 0);
+  return [...rows].sort((a, b) => score(b) - score(a) || a.discoveredAt.getTime() - b.discoveredAt.getTime() || a.id.localeCompare(b.id))[0]!;
+}
+
+/**
+ * Collapse cross-source copies into one visible listing. Active duplicates are
+ * hidden and linked to the best copy. If a primary listing closes while another
+ * source still lists the role, a recently seen copy becomes the visible listing.
+ */
+async function reconcileDuplicates(): Promise<{ demoted: number; promotedIds: string[] }> {
+  const db = await getDb();
+  const now = new Date();
+  const rows = await db.select({
+    id: jobs.id,
+    source: jobs.source,
+    title: jobs.title,
+    companyName: jobs.companyName,
+    location: jobs.location,
+    status: jobs.status,
+    isActive: jobs.isActive,
+    dedupeKey: jobs.dedupeKey,
+    duplicateOfId: jobs.duplicateOfId,
+    lastSeenAt: jobs.lastSeenAt,
+    discoveredAt: jobs.discoveredAt,
+    employerId: jobs.employerId,
+    salaryAnnualUsdMax: jobs.salaryAnnualUsdMax,
+    descLen: sql<number>`length(${jobs.description})`,
+  }).from(jobs);
+  const groups = new Map<string, ReconcileRow[]>();
+  for (const row of rows) {
+    const key = buildDedupeKey(row.companyName, row.title, row.location);
+    if (row.dedupeKey !== key) {
+      await db.update(jobs).set({ dedupeKey: key }).where(eq(jobs.id, row.id));
+    }
+    const list = groups.get(key) ?? [];
+    list.push(row);
+    groups.set(key, list);
+  }
+  const recentCutoff = now.getTime() - 7 * 86400000;
+  let demoted = 0;
+  const promotedIds: string[] = [];
+  for (const list of groups.values()) {
+    const active = list.filter((r) => r.status === 'ACTIVE');
+    const liveDuplicates = list.filter((r) => r.status === 'DUPLICATE' && r.lastSeenAt.getTime() >= recentCutoff);
+    let primary: ReconcileRow | null = null;
+    if (active.length > 0) {
+      primary = pickPrimary(active);
+      for (const row of active) {
+        if (row.id === primary.id) continue;
+        await db.update(jobs).set({ status: 'DUPLICATE', isActive: false, duplicateOfId: primary.id, updatedAt: now }).where(eq(jobs.id, row.id));
+        demoted += 1;
+      }
+    } else if (liveDuplicates.length > 0) {
+      primary = pickPrimary(liveDuplicates);
+      await db.update(jobs).set({ status: 'ACTIVE', isActive: true, duplicateOfId: null, updatedAt: now }).where(eq(jobs.id, primary.id));
+      promotedIds.push(primary.id);
+      for (const row of liveDuplicates) {
+        if (row.id === primary.id) continue;
+        await db.update(jobs).set({ status: 'DUPLICATE', isActive: false, duplicateOfId: primary.id, updatedAt: now }).where(eq(jobs.id, row.id));
+        demoted += 1;
+      }
+    }
+    if (!primary) continue;
+    for (const row of list) {
+      if (row.id === primary.id) continue;
+      if (row.status === 'DUPLICATE' && (row.duplicateOfId !== primary.id || row.isActive)) {
+        await db.update(jobs).set({ duplicateOfId: primary.id, isActive: false }).where(eq(jobs.id, row.id));
+      }
+    }
+  }
+  return { demoted, promotedIds };
 }
 
 async function closeMissingJobs(source: string, runStartedAt: Date): Promise<number> {
@@ -315,6 +454,12 @@ async function executeDiscovery(sourceFilter: string, trigger: string): Promise<
     }
   }
 
+  try {
+    await reconcileDuplicates();
+  } catch (error) {
+    console.error('Duplicate reconciliation failed', error);
+  }
+
   totalClosed += await closeExpiredJobs();
 
   if (allNewJobIds.length > 0) {
@@ -327,6 +472,11 @@ async function executeDiscovery(sourceFilter: string, trigger: string): Promise<
       await notifySavedSearchMatches(allNewJobIds);
     } catch (error) {
       console.error('Saved-search notifications failed', error);
+    }
+    try {
+      await notifyCompanyFollowers(allNewJobIds);
+    } catch (error) {
+      console.error('Company-follower notifications failed', error);
     }
   }
 

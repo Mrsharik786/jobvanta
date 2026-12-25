@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { applications, jobs, notifications, savedJobs, savedSearches, users } from '@/db/schema';
+import { applications, companyFollows, jobs, notifications, savedJobs, savedSearches, users } from '@/db/schema';
+import { companyKey } from './company';
 import { normalizeProfile, normalizeSettings } from './schemas';
 import { buildWhere, type JobSearchParams } from './jobs/search';
 import { sendEmail } from './email';
@@ -21,6 +22,7 @@ export type NotificationType =
   | 'INTERVIEW'
   | 'MESSAGE'
   | 'INDUSTRY'
+  | 'COMPANY_FOLLOW'
   | 'SYSTEM';
 
 const TYPE_SETTING: Record<NotificationType, keyof NotificationSettings | null> = {
@@ -33,6 +35,7 @@ const TYPE_SETTING: Record<NotificationType, keyof NotificationSettings | null> 
   INTERVIEW: 'interviews',
   MESSAGE: 'messages',
   INDUSTRY: 'industryUpdates',
+  COMPANY_FOLLOW: 'newMatches',
   SYSTEM: null,
 };
 
@@ -74,6 +77,7 @@ function jobRowToMatchJob(row: JobRow) {
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
     discoveredAt: row.discoveredAt.toISOString(),
     lastSeenAt: row.lastSeenAt.toISOString(),
+    lastCheckedAt: row.lastCheckedAt.toISOString(),
     isActive: row.isActive,
     status: row.status,
     employerId: row.employerId,
@@ -238,6 +242,52 @@ export async function notifySavedSearchMatches(jobIds: string[], maxPerSearch = 
     }
     if (matches.length > 0) {
       await db.update(savedSearches).set({ lastNotifiedAt: new Date(), updatedAt: new Date() }).where(eq(savedSearches.id, search.id));
+    }
+  }
+  return created;
+}
+
+/**
+ * Alert users who follow a company when a newly discovered remote listing from
+ * that company arrives. Company names compare with the same normalized key
+ * used by the follow buttons.
+ */
+export async function notifyCompanyFollowers(jobIds: string[], maxPerUser = 5): Promise<number> {
+  if (jobIds.length === 0) return 0;
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(jobs)
+    .where(and(inArray(jobs.id, jobIds.slice(0, 400)), eq(jobs.status, 'ACTIVE')))
+    .orderBy(desc(jobs.discoveredAt));
+  const remoteRows = rows.filter((row) => row.isRemote || row.workplaceType === 'REMOTE');
+  if (remoteRows.length === 0) return 0;
+  const follows = await db.select().from(companyFollows);
+  if (follows.length === 0) return 0;
+  const byKey = new Map<string, typeof follows>();
+  for (const follow of follows) {
+    const list = byKey.get(follow.companyKey) ?? [];
+    list.push(follow);
+    byKey.set(follow.companyKey, list);
+  }
+  let created = 0;
+  const perUser = new Map<string, number>();
+  for (const job of remoteRows) {
+    const followers = byKey.get(companyKey(job.companyName)) ?? [];
+    for (const follow of followers) {
+      if ((perUser.get(follow.userId) ?? 0) >= maxPerUser) continue;
+      const id = await createNotification({
+        userId: follow.userId,
+        type: 'COMPANY_FOLLOW',
+        title: `New remote role at ${follow.companyName}: ${job.title}`,
+        body: `${job.location} · ${job.sourceName || job.source}`,
+        link: `/jobs/${job.id}`,
+        dedupeKey: `company-follow:${follow.userId}:${job.id}`,
+      });
+      if (id) {
+        created += 1;
+        perUser.set(follow.userId, (perUser.get(follow.userId) ?? 0) + 1);
+      }
     }
   }
   return created;

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowRight, BadgeDollarSign, BellRing, Bookmark, Check, Clock, Filter, Globe, GraduationCap, Info, Loader2, Search, ShieldCheck, Sparkles, X,
+  ArrowRight, BadgeDollarSign, BellRing, Bookmark, Check, Clock, ExternalLink, Filter, Globe, GraduationCap, Info, Loader2, Search, ShieldCheck, Sparkles, X,
 } from 'lucide-react';
 import type { JobSearchResult } from '@/lib/jobs/search';
 import {
@@ -13,6 +13,8 @@ import {
   nomadCategoryDefaults,
   nomadQueryString,
   nomadSavedSearchParams,
+  companyKey,
+  companySlug,
   type NomadCategoryId,
   type NomadFilters,
   type NomadOverview,
@@ -21,7 +23,8 @@ import {
 } from '@/lib/nomad-shared';
 import type { NomadPayInsights, NomadPayGroup } from '@/lib/nomad-insights';
 import { REMOTE_SCOPE_OPTIONS, remoteRegionLabel, remoteTimeZoneLabel } from '@/lib/remote-prefs';
-import { EMPLOYMENT_TYPE_LABELS, cn, formatMoney } from '@/lib/utils';
+import { EMPLOYMENT_TYPE_LABELS, cn, formatMoney, timeAgo } from '@/lib/utils';
+import { FollowCompanyButton } from './FollowCompanyButton';
 import { JobCard } from './JobCard';
 import { Alert, EmptyState } from './ui';
 
@@ -90,6 +93,7 @@ export function NomadCenter({
   insights,
   remotePreferences,
   countries,
+  followedCompanyKeys = [],
 }: {
   initialFilters: NomadFilters;
   initialResult: JobSearchResult;
@@ -100,6 +104,7 @@ export function NomadCenter({
   insights: NomadPayInsights;
   remotePreferences: NomadRemotePreferences | null;
   countries: Array<{ value: string; label: string }>;
+  followedCompanyKeys?: string[];
 }) {
   const [filters, setFilters] = useState<NomadFilters>(initialFilters);
   const [result, setResult] = useState<JobSearchResult>(initialResult);
@@ -119,6 +124,8 @@ export function NomadCenter({
 
   const scopeCounts = overview.scopeCounts ?? { WORLDWIDE: 0, REGION: 0, COUNTRY: 0, UNKNOWN: 0 };
   const currencies = overview.topCurrencies ?? [];
+  const sourceHealth = overview.sourceHealth ?? [];
+  const followedSet = new Set(followedCompanyKeys);
 
   useEffect(() => {
     if (first.current) {
@@ -163,6 +170,8 @@ export function NomadCenter({
       scope: filters.scope,
       country: filters.country,
       currency: filters.currency,
+      workFrom: filters.workFrom,
+      timeZone: filters.timeZone,
       postedDays: filters.postedDays,
       limit: filters.limit,
     });
@@ -199,6 +208,8 @@ export function NomadCenter({
         filters.scope ||
         filters.country ||
         filters.currency ||
+        filters.workFrom ||
+        filters.timeZone ||
         filters.minSalaryAnnual !== defaults.minSalaryAnnual ||
         !sameList(filters.employmentTypes, defaults.employmentTypes) ||
         !sameList(filters.experienceLevels, defaults.experienceLevels) ||
@@ -315,7 +326,7 @@ export function NomadCenter({
             <div className="rounded-2xl border border-line bg-soft/60 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">New this week</p>
               <p className="mt-1 font-display text-2xl font-extrabold text-ink">{overview.newThisWeek.toLocaleString()}</p>
-              <p className="mt-0.5 text-[11px] text-muted">remote listings discovered in the last 7 days</p>
+              <p className="mt-0.5 text-[11px] text-muted">{overview.newToday ?? 0} in last 24h · last 7 days</p>
             </div>
             <div className="rounded-2xl border border-line bg-soft/60 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Remote roles with pay</p>
@@ -328,6 +339,13 @@ export function NomadCenter({
               <p className="mt-0.5 text-[11px] text-muted">{medianPay ? 'per year in USD, from remote listings with stated pay' : 'no remote listings with stated pay yet'}</p>
             </div>
           </div>
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+            <span className="inline-flex items-center gap-1"><Clock size={12} /> Last checked {overview.lastUpdatedAt ? timeAgo(overview.lastUpdatedAt) : 'not yet'}</span>
+            <span>·</span>
+            <span>Automatic updater adds new jobs when feeds change</span>
+            <span>·</span>
+            <Link href="/nomad/weekly" className="font-bold text-brand hover:underline">New remote jobs this week →</Link>
+          </p>
         </div>
       </section>
 
@@ -468,6 +486,13 @@ export function NomadCenter({
                 </select>
               </div>
               <div>
+                <label htmlFor="nomad-workfrom" className="text-[11px] font-semibold text-muted">Work from my country</label>
+                <select id="nomad-workfrom" className="select mt-1 w-auto py-2 text-xs" value={filters.workFrom} onChange={(e) => update({ workFrom: e.target.value })} title="Keep worldwide jobs, jobs open to your country or region, and jobs that do not state a region.">
+                  <option value="">Any country</option>
+                  {countries.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </div>
+              <div>
                 <label htmlFor="nomad-currency" className="text-[11px] font-semibold text-muted">Pay currency</label>
                 <select id="nomad-currency" className="select mt-1 w-auto py-2 text-xs" value={filters.currency} onChange={(e) => update({ currency: e.target.value })}>
                   <option value="">Any currency</option>
@@ -513,6 +538,31 @@ export function NomadCenter({
                   <option value="salary">Highest salary</option>
                 </select>
               </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted">Time zone overlap</label>
+                {signedIn && remotePreferences?.remoteTimeZone ? (
+                  <button
+                    type="button"
+                    onClick={() => update({ timeZone: filters.timeZone ? '' : remotePreferences.remoteTimeZone })}
+                    aria-pressed={Boolean(filters.timeZone)}
+                    title={`Show listings that mention a time zone within 2 hours of ${remoteTimeZoneLabel(remotePreferences.remoteTimeZone)}`}
+                    className={cn(
+                      'mt-1 inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors',
+                      filters.timeZone ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-card text-muted hover:text-brand',
+                    )}
+                  >
+                    {filters.timeZone ? <Check size={13} /> : <Clock size={13} />} Near {remoteTimeZoneLabel(remotePreferences.remoteTimeZone)}
+                  </button>
+                ) : signedIn ? (
+                  <Link href="/settings" className="mt-1 inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-card px-3 text-xs font-semibold text-brand hover:underline">
+                    <Clock size={13} /> Set your time zone
+                  </Link>
+                ) : (
+                  <Link href={loginHref} className="mt-1 inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line bg-card px-3 text-xs font-semibold text-brand hover:underline">
+                    <Clock size={13} /> Sign in to use
+                  </Link>
+                )}
+              </div>
               {hasRefinements && (
                 <button type="button" onClick={resetFilters} className="btn btn-ghost btn-sm ml-auto text-brand">
                   <X size={13} /> Reset filters
@@ -520,7 +570,7 @@ export function NomadCenter({
               )}
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-muted">
-              Region text looks at the location written in each listing. Remote eligibility is read from the listing location and text: Worldwide, Region limited, or Country only. Listings that only say &quot;Remote&quot; stay in Region not stated, so always check the job page before you apply.
+              Region text looks at the location written in each listing. Remote eligibility is read from the listing location and text: Worldwide, Region limited, Country only, or Region not stated. Work from my country keeps worldwide listings, listings open to your country or region, and listings that do not state a region; it never claims a job accepts you unless the listing says so. Time zone overlap shows listings that mention a time zone within 2 hours of yours. Each job page shows the exact words behind its label. Always check the job page before you apply.
             </p>
           </form>
 
@@ -598,7 +648,7 @@ export function NomadCenter({
           {result.jobs.length > 0 ? (
             <>
               <div className="stagger grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                {result.jobs.map((job) => <JobCard key={job.id} job={job} />)}
+                {result.jobs.map((job) => <JobCard key={job.id} job={job} workFrom={filters.workFrom} />)}
               </div>
               {result.pages > 1 && (
                 <nav className="mt-8 flex flex-wrap items-center justify-center gap-1.5" aria-label="Pagination">
@@ -654,19 +704,35 @@ export function NomadCenter({
                 {overview.topCompanies.map((company) => {
                   const active = filters.company === company.name;
                   return (
-                    <li key={company.name}>
+                    <li key={company.name} className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => update({ company: active ? '' : company.name })}
                         aria-pressed={active}
+                        title={`Show only remote roles at ${company.name}`}
                         className={cn(
-                          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
+                          'flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
                           active ? 'bg-brand-soft text-brand' : 'hover:bg-soft',
                         )}
                       >
                         <span className={cn('truncate font-medium', active ? 'text-brand' : 'text-ink')}>{company.name}</span>
-                        <span className="shrink-0 rounded-md bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-muted">{company.count} remote</span>
+                        <span className="shrink-0 rounded-md bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-muted">{company.count}</span>
                       </button>
+                      <Link
+                        href={`/nomad/companies/${companySlug(company.name)}`}
+                        aria-label={`Open ${company.name} remote company page`}
+                        title="Remote company page"
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-line bg-card text-muted transition-colors hover:text-brand"
+                      >
+                        <ExternalLink size={12} />
+                      </Link>
+                      <FollowCompanyButton
+                        companyName={company.name}
+                        initialFollowed={followedSet.has(companyKey(company.name))}
+                        signedIn={signedIn}
+                        compact
+                        loginHref={loginHref}
+                      />
                     </li>
                   );
                 })}
@@ -764,7 +830,7 @@ export function NomadCenter({
                   <dd className="font-semibold text-ink">{remoteTimeZoneLabel(remotePreferences.remoteTimeZone) || 'Not set'}</dd>
                 </div>
               </dl>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted">Used in match scores. Remote region checks the listing text; time zone is only a reminder when a listing mentions time zones.</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">Used in match scores and the time zone overlap filter. Remote region checks the listing text; time zone overlap shows listings that mention a time zone within 2 hours of yours.</p>
               <Link href="/settings" className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline">
                 Edit in Settings →
               </Link>
@@ -773,14 +839,26 @@ export function NomadCenter({
 
           <div className="card p-5">
             <h3 className="font-display text-sm font-bold text-ink">Remote roles by source</h3>
-            {overview.topSources.length === 0 ? (
+            <p className="mt-1 text-[11px] leading-relaxed text-muted">Active remote listings per source and the last sync check.</p>
+            {sourceHealth.length === 0 ? (
               <p className="mt-2 text-xs text-muted">No remote listings yet.</p>
             ) : (
-              <ul className="mt-3 space-y-2">
-                {overview.topSources.map((source) => (
-                  <li key={source.source} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate text-muted">{source.name || source.source}</span>
-                    <span className="shrink-0 font-semibold text-ink">{source.count}</span>
+              <ul className="mt-3 space-y-2.5">
+                {sourceHealth.map((source) => (
+                  <li key={source.source} className="text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-muted">{source.name || source.source}</span>
+                      <span className="shrink-0 font-semibold text-ink">{source.count}</span>
+                    </div>
+                    <p className={cn('mt-0.5 flex items-center gap-1 text-[10px]', source.stale ? 'text-amber-600 dark:text-amber-400' : 'text-muted')}>
+                      {source.stale && <Info size={10} />}
+                      {source.lastStatus === 'FAILED'
+                        ? 'Last sync failed'
+                        : source.lastRunAt
+                          ? `Checked ${timeAgo(source.lastRunAt)}`
+                          : 'Not synced yet'}
+                      {source.stale && source.lastRunAt && source.lastStatus !== 'FAILED' ? ' · may be out of date' : ''}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -800,6 +878,7 @@ export function NomadCenter({
           <div className="card p-5">
             <p className="font-display text-sm font-bold text-ink">Nomad toolkit</p>
             <div className="mt-2 space-y-1.5 text-xs">
+              <Link href="/nomad/weekly" className="block font-semibold text-brand hover:underline">New remote jobs this week →</Link>
               <a href="#nomad-pay" className="block font-semibold text-brand hover:underline">Remote pay insights →</a>
               <Link href="/insights" className="block font-semibold text-brand hover:underline">Pay insights →</Link>
               <Link href="/applications" className="block font-semibold text-brand hover:underline">Track applications →</Link>
@@ -871,6 +950,23 @@ export function NomadCenter({
           </div>
         ) : (
           <p className="mt-5 text-xs text-muted">Pay by level and role appears here when at least two remote listings in a group state pay.</p>
+        )}
+
+        {((insights.byScope ?? []).length > 0 || (insights.byCountry ?? []).length > 0) && (
+          <div className="mt-6 grid gap-6 border-t border-line pt-5 lg:grid-cols-2">
+            {(insights.byScope ?? []).length > 0 && (
+              <div>
+                <h3 className="mb-2 font-display text-sm font-bold text-ink">Remote pay by eligibility</h3>
+                <PayTable groups={insights.byScope ?? []} labelHeader="Remote eligibility" />
+              </div>
+            )}
+            {(insights.byCountry ?? []).length > 0 && (
+              <div>
+                <h3 className="mb-2 font-display text-sm font-bold text-ink">Remote pay by country in listing</h3>
+                <PayTable groups={insights.byCountry ?? []} labelHeader="Country in listing" />
+              </div>
+            )}
+          </div>
         )}
 
         <p className="mt-4 text-[11px] leading-relaxed text-muted">{insights.methodology} Hourly USD equivalent is the annual USD midpoint divided by 2,080 hours. Pay figures are converted with fixed exchange rates for comparison; each listing keeps its original currency.</p>

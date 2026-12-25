@@ -11,7 +11,7 @@ import {
   type FeedCategoryId,
   type JobSearchParams,
 } from '@/lib/jobs/search';
-import { REMOTE_SCOPE_LABELS } from '@/lib/remote-prefs';
+import { REMOTE_SCOPE_LABELS, isValidRemoteTimeZone } from '@/lib/remote-prefs';
 import { EDUCATION_LABELS, EMPLOYMENT_TYPE_LABELS, EXPERIENCE_LABELS, SOURCE_LABELS } from '@/lib/utils';
 import type { RemoteScope } from '@/lib/types';
 
@@ -63,6 +63,18 @@ export const savedSearchParamsSchema = z.object({
     .optional(),
   company: z.string().trim().max(100).optional(),
   remoteScope: z.union([z.enum(['WORLDWIDE', 'REGION', 'COUNTRY', 'UNKNOWN']), z.literal('')]).optional(),
+  workFrom: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(12)
+    .refine((v) => v === '' || COUNTRY_OPTIONS.some((c) => c.value === v), { message: 'Unknown work-from country.' })
+    .optional(),
+  timeZone: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || isValidRemoteTimeZone(v), { message: 'Unknown time zone.' })
+    .optional(),
   minSalaryAnnual: z.number().int().min(0).max(10000000).nullable().optional(),
   postedDays: z.number().int().min(0).max(365).nullable().optional(),
   sort: z.enum(['recent', 'match', 'salary']).optional(),
@@ -82,6 +94,8 @@ export type SavedSearchFilters = {
   currency: string;
   company: string;
   remoteScope: RemoteScope | '';
+  workFrom: string;
+  timeZone: string;
   minSalaryAnnual: number | null;
   postedDays: number | null;
   sort: 'recent' | 'match' | 'salary';
@@ -116,6 +130,8 @@ function normalizeParsed(p: ParsedParams): SavedSearchFilters {
     currency: p.currency ?? '',
     company: p.company ?? '',
     remoteScope: (p.remoteScope ?? '') as RemoteScope | '',
+    workFrom: p.workFrom ?? '',
+    timeZone: p.timeZone ?? '',
     minSalaryAnnual: p.minSalaryAnnual ?? null,
     postedDays: p.postedDays ?? null,
     sort: p.sort ?? 'recent',
@@ -156,6 +172,8 @@ export function describeSavedSearch(rawParams: unknown): string[] {
   if (filters.currency) chips.push(`Paid in ${filters.currency}`);
   if (filters.company) chips.push(`Company: ${filters.company}`);
   if (filters.remoteScope) chips.push(`Remote eligibility: ${REMOTE_SCOPE_LABELS[filters.remoteScope] ?? filters.remoteScope}`);
+  if (filters.workFrom) chips.push(`Can apply from ${countryLabel(filters.workFrom)}`);
+  if (filters.timeZone) chips.push(`Time zone overlap: ${filters.timeZone} (±2h)`);
   if (filters.minSalaryAnnual && filters.minSalaryAnnual > 0) {
     chips.push(`Pay from $${filters.minSalaryAnnual.toLocaleString('en-US')} (USD-equivalent)`);
   }
@@ -172,6 +190,7 @@ export function savedSearchHref(rawParams: unknown): string {
   const filters = tryParseFilters(rawParams);
   if (!filters) return '/jobs';
   const { sort, ...rest } = savedSearchToSearchParams(filters);
+  // Legacy saved searches without the newer keys still validate and convert.
   const qs = paramsToQueryString({ ...rest, sort: sort !== 'recent' ? sort : undefined });
   if (!qs) return '/jobs';
   if (qs === 'limit=12') return '/jobs';

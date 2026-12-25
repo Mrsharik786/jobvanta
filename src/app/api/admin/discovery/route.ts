@@ -3,6 +3,7 @@ import { errorResponse, getClientIp, jsonOk, parseJson, requireApiRole, verifySa
 import { logAudit } from '@/lib/audit';
 import { listAdapterInfo } from '@/lib/jobs/adapters';
 import { getDiscoveryOverview, runDiscovery } from '@/lib/jobs/discover';
+import { getUpdaterStatus } from '@/lib/jobs/updater';
 import { discoveryRunSchema } from '@/lib/schemas';
 
 export const maxDuration = 120;
@@ -11,7 +12,7 @@ export async function GET() {
   try {
     await requireApiRole(['ADMIN']);
     const [adapters, overview] = await Promise.all([Promise.resolve(listAdapterInfo()), getDiscoveryOverview()]);
-    return jsonOk({ adapters, ...overview }, { headers: { 'Cache-Control': 'no-store' } });
+    return jsonOk({ adapters, ...overview, updater: getUpdaterStatus() }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return errorResponse(error);
   }

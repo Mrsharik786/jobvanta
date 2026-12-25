@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runDiscovery } from '@/lib/jobs/discover';
 import { runReminderJob } from '@/lib/notifications';
+import { sendWeeklyRemoteDigest } from '@/lib/nomad-digest';
 
 export const maxDuration = 120;
 
@@ -20,7 +21,14 @@ export async function GET(req: NextRequest) {
   try {
     const summary = await runDiscovery({ source: 'all', trigger: 'cron' });
     const reminders = await runReminderJob();
-    return NextResponse.json({ ok: true, summary, reminders });
+    let digest: Awaited<ReturnType<typeof sendWeeklyRemoteDigest>> | { sent: number; recipients: number; skipped: string };
+    try {
+      digest = await sendWeeklyRemoteDigest();
+    } catch (error) {
+      console.error('Weekly remote digest failed', error);
+      digest = { sent: 0, recipients: 0, skipped: 'error' };
+    }
+    return NextResponse.json({ ok: true, summary, reminders, digest });
   } catch (error) {
     console.error('Cron discover failed', error);
     return NextResponse.json({ error: 'Discovery run failed.' }, { status: 500 });

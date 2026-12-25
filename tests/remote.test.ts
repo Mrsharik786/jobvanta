@@ -2,21 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   detectTimeZoneHints,
+  explainRemoteScope,
   inferRemoteScope,
   remoteRegionMatches,
+  remoteWorkFit,
+  timeZoneOverlapMatches,
+  timeZoneSqlPattern,
   REMOTE_SCOPE_OPTIONS,
   REMOTE_TIMEZONE_OPTIONS,
   isValidRemoteRegion,
   isValidRemoteTimeZone,
 } from '../src/lib/remote-prefs';
+import { buildDedupeKey, companyKey, companySlug } from '../src/lib/company';
 import { normalizeJob } from '../src/lib/jobs/normalize';
 import { scoreJob } from '../src/lib/jobs/match';
-import { normalizeProfile } from '../src/lib/schemas';
+import { jobReportSchema, normalizeProfile } from '../src/lib/schemas';
+import { buildWeeklyRemoteDigest } from '../src/lib/nomad-digest';
+import { isUpdateDue } from '../src/lib/jobs/updater';
 import { describeSavedSearch, normalizeSavedSearchParams } from '../src/lib/saved-searches';
 import { parseRemoteOkJobs } from '../src/lib/jobs/adapters/remoteok';
 import { parseHimalayasJobs } from '../src/lib/jobs/adapters/himalayas';
 import { parseWwrItems, parseWwrXml } from '../src/lib/jobs/adapters/weworkremotely';
-import { buildNomadSearchParams, nomadAlertName, nomadSavedSearchParams, applyNomadCategory } from '../src/lib/nomad-shared';
+import { buildNomadSearchParams, nomadAlertName, nomadQueryString, nomadSavedSearchParams, applyNomadCategory } from '../src/lib/nomad-shared';
 import { nomadFiltersFromQuery } from '../src/lib/nomad';
 import { makeJob, makeProfile } from './fixtures';
 import { EMPTY_PROFILE } from '../src/lib/types';
@@ -298,4 +305,140 @@ test('EMPTY_PROFILE includes remote preference defaults', () => {
   assert.equal(EMPTY_PROFILE.remoteOnly, false);
   assert.equal(EMPTY_PROFILE.remoteRegion, '');
   assert.equal(EMPTY_PROFILE.remoteTimeZone, '');
+});
+
+test('explainRemoteScope shows the listing words behind the label', () => {
+  const location = explainRemoteScope({ location: 'US Only', description: '' });
+  assert.equal(location.scope, 'COUNTRY');
+  assert.equal(location.source, 'location');
+  assert.equal(location.evidence, 'US Only');
+
+  const desc = explainRemoteScope({ location: 'Remote', description: 'About us. We are hiring worldwide for this role. Apply now.' });
+  assert.equal(desc.scope, 'WORLDWIDE');
+  assert.equal(desc.source, 'description');
+  assert.ok(desc.evidence?.includes('hiring worldwide'));
+
+  const none = explainRemoteScope({ location: 'Remote', description: 'A great remote role.' });
+  assert.equal(none.scope, 'UNKNOWN');
+  assert.equal(none.evidence, null);
+  assert.equal(none.source, null);
+});
+
+test('work-from country check reads eligibility and region text', () => {
+  const usOnly = { location: 'US Only', remoteScope: 'COUNTRY' as const, description: '' };
+  assert.equal(remoteWorkFit(usOnly, 'us'), 'ELIGIBLE');
+  assert.equal(remoteWorkFit(usOnly, 'fr'), null);
+
+  assert.equal(remoteWorkFit({ location: 'Remote', remoteScope: 'UNKNOWN', description: '' }, 'fr'), 'CHECK');
+  assert.equal(remoteWorkFit({ location: 'Worldwide', remoteScope: 'WORLDWIDE', description: '' }, 'in'), 'ELIGIBLE');
+
+  const europe = { location: 'Europe Only', remoteScope: 'REGION' as const, description: '' };
+  assert.equal(remoteWorkFit(europe, 'fr'), 'ELIGIBLE');
+  assert.equal(remoteWorkFit(europe, 'in'), null);
+
+  const northAmerica = { location: 'North America', remoteScope: 'REGION' as const, description: '' };
+  assert.equal(remoteWorkFit(northAmerica, 'us'), 'ELIGIBLE');
+  assert.equal(remoteWorkFit({ location: 'US Only', remoteScope: 'COUNTRY', description: '' }, 'zz'), null);
+});
+
+test('time zone overlap matches written time zones within two hours', () => {
+  assert.equal(timeZoneOverlapMatches('UTC+2', 'Team overlaps 4 hours with CET'), true);
+  assert.equal(timeZoneOverlapMatches('UTC+2', 'Must work PST hours'), false);
+  assert.equal(timeZoneOverlapMatches('UTC+2', 'We use UTC+4'), true);
+  assert.equal(timeZoneOverlapMatches('UTC+2', 'We use UTC+5'), false);
+  assert.equal(timeZoneOverlapMatches('', 'CET'), false);
+
+  const pattern = timeZoneSqlPattern('UTC+2');
+  assert.ok(pattern);
+  const re = new RegExp(pattern!, 'i');
+  assert.equal(re.test('Overlap with CET is required'), true);
+  assert.equal(re.test('Must work UTC+03:00'), true);
+  assert.equal(re.test('Must work UTC+9'), false);
+  assert.equal(re.test('PST only'), false);
+  assert.equal(timeZoneSqlPattern('not a zone'), null);
+});
+
+test('duplicate key merges cross-source wording but keeps different roles apart', () => {
+  assert.equal(
+    buildDedupeKey('Acme, Inc.', 'Support Specialist (Remote)', 'Remote'),
+    buildDedupeKey('acme.com', 'Support Specialist', 'Worldwide'),
+  );
+  assert.equal(
+    buildDedupeKey('Acme', 'Customer Support', 'United States'),
+    buildDedupeKey('Acme Inc', 'Customer Support', 'US Only'),
+  );
+  assert.notEqual(
+    buildDedupeKey('Linear', 'Product Designer', 'Europe'),
+    buildDedupeKey('Linear', 'Product Designer', 'North America'),
+  );
+  assert.notEqual(buildDedupeKey('Acme', 'Senior Developer', 'Remote'), buildDedupeKey('Acme', 'Developer', 'Remote'));
+  assert.equal(companyKey('Teleperformance.com'), 'teleperformance');
+  assert.equal(companySlug('Acme, Inc.'), 'acme');
+});
+
+test('work-from and time zone filters round-trip and saved alerts describe them', () => {
+  const filters = applyNomadCategory('all', { workFrom: 'fr', timeZone: 'UTC+2' });
+  assert.equal(filters.workFrom, 'fr');
+  assert.equal(filters.timeZone, 'UTC+2');
+  const params = buildNomadSearchParams(filters);
+  assert.equal(params.workplace, 'REMOTE');
+  assert.equal(params.workFrom, 'fr');
+  assert.equal(params.timeZone, 'UTC+2');
+
+  const parsed = nomadFiltersFromQuery(new URLSearchParams('workFrom=fr&tz=UTC%2B2'));
+  assert.equal(parsed.workFrom, 'fr');
+  assert.equal(parsed.timeZone, 'UTC+2');
+  const back = nomadFiltersFromQuery(new URLSearchParams(nomadQueryString(parsed)));
+  assert.equal(back.workFrom, 'fr');
+  assert.equal(back.timeZone, 'UTC+2');
+
+  const saved = nomadSavedSearchParams(filters);
+  assert.equal(saved.workFrom, 'fr');
+  assert.equal(saved.timeZone, 'UTC+2');
+  const chips = describeSavedSearch(saved);
+  assert.ok(chips.some((chip) => chip.includes('Can apply from France')));
+  assert.ok(chips.some((chip) => chip.includes('Time zone overlap: UTC+2')));
+
+  const validated = normalizeSavedSearchParams(saved as unknown);
+  assert.equal(validated.workFrom, 'fr');
+  assert.equal(validated.timeZone, 'UTC+2');
+  assert.throws(() => normalizeSavedSearchParams({ workplace: 'REMOTE', workFrom: 'zz' }));
+  assert.throws(() => normalizeSavedSearchParams({ workplace: 'REMOTE', timeZone: 'Mars' }));
+
+  const invalid = nomadFiltersFromQuery(new URLSearchParams('workFrom=zz&tz=Mars'));
+  assert.equal(invalid.workFrom, '');
+  assert.equal(invalid.timeZone, '');
+  assert.equal(jobReportSchema.safeParse({ reason: 'REMOTE_LABEL', details: 'Suggested label: Worldwide.' }).success, true);
+});
+
+test('weekly remote digest email lists real jobs and settings links', () => {
+  const email = buildWeeklyRemoteDigest({
+    userName: 'Sam',
+    appUrl: 'https://jobvanta.test/',
+    jobs: [
+      {
+        id: 'job-1',
+        title: 'Support Specialist',
+        companyName: 'Acme',
+        location: 'Worldwide',
+        remoteScope: 'WORLDWIDE',
+        sourceName: 'Remote OK',
+        discoveredAt: '2026-12-20T00:00:00.000Z',
+      },
+    ],
+  });
+  assert.match(email.subject, /1 new remote job/);
+  assert.ok(email.text.includes('Support Specialist — Acme'));
+  assert.ok(email.text.includes('https://jobvanta.test/jobs/job-1'));
+  assert.ok(email.text.includes('https://jobvanta.test/nomad/weekly'));
+  assert.ok(email.text.includes('You get this email because you have a remote job alert turned on'));
+});
+
+test('automatic updater runs when the last successful sync is older than the interval', () => {
+  const interval = 20 * 60000;
+  const now = Date.parse('2026-12-25T12:00:00.000Z');
+  assert.equal(isUpdateDue(null, now, interval), true);
+  assert.equal(isUpdateDue(new Date(now - 10 * 60000), now, interval), false);
+  assert.equal(isUpdateDue(new Date(now - 25 * 60000), now, interval), true);
+  assert.equal(isUpdateDue('not-a-date', now, interval), true);
 });

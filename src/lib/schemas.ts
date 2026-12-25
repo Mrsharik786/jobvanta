@@ -197,7 +197,7 @@ export const jobApplySchema = z.object({
 });
 
 export const jobReportSchema = z.object({
-  reason: z.enum(['FRAUD', 'MISLEADING', 'EXPIRED', 'DISCRIMINATORY', 'OTHER']),
+  reason: z.enum(['FRAUD', 'MISLEADING', 'EXPIRED', 'DISCRIMINATORY', 'REMOTE_LABEL', 'OTHER']),
   details: z.string().trim().max(1500).optional().default(''),
 });
 

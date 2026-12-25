@@ -4,7 +4,8 @@ import { getDb } from '../src/db';
 import { runDiscovery } from '../src/lib/jobs/discover';
 import { runReminderJob } from '../src/lib/notifications';
 
-const intervalMs = Math.max(60_000, Number(process.env.WORKER_INTERVAL_MS || 6 * 60 * 60 * 1000));
+const envMinutes = Math.min(1440, Math.max(5, Number(process.env.AUTO_UPDATE_INTERVAL_MINUTES) || 20));
+const intervalMs = Math.max(60_000, Number(process.env.WORKER_INTERVAL_MS || envMinutes * 60_000));
 let stopping = false;
 
 async function tick(label: string) {

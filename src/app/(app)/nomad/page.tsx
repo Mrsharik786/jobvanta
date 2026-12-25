@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, Globe } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
+import { followedCompanyKeys } from '@/lib/company-follows';
 import { isProfileMatchable } from '@/lib/jobs/match';
 import { COUNTRY_OPTIONS, searchJobs } from '@/lib/jobs/search';
 import { buildNomadSearchParams, buildNomadSkillGap, getNomadOverview, nomadFiltersFromQuery } from '@/lib/nomad';
 import { getNomadPayInsights } from '@/lib/nomad-insights';
 import { AppShell } from '@/components/AppShell';
 import { NomadCenter } from '@/components/NomadCenter';
-import { Logo } from '@/components/Logo';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import { PublicNomadHeader } from '@/components/PublicNomadHeader';
 import { PageHeader } from '@/components/ui';
 
 export const metadata: Metadata = {
@@ -41,10 +40,11 @@ export default async function NomadPage({ searchParams }: { searchParams: Promis
   const filters = nomadFiltersFromQuery(usp);
   const canMatch = user ? isProfileMatchable(user.profile) : false;
   const initialParams = buildNomadSearchParams(filters);
-  const [initialResult, overview, insights] = await Promise.all([
+  const [initialResult, overview, insights, followed] = await Promise.all([
     searchJobs(initialParams, user),
     getNomadOverview(),
     getNomadPayInsights(),
+    user ? followedCompanyKeys(user.id) : Promise.resolve([]),
   ]);
   const skillGap = user ? buildNomadSkillGap(user.profile, overview.topSkills) : null;
   const remotePreferences = user
@@ -69,6 +69,7 @@ export default async function NomadPage({ searchParams }: { searchParams: Promis
         insights={JSON.parse(JSON.stringify(insights))}
         remotePreferences={JSON.parse(JSON.stringify(remotePreferences))}
         countries={countries}
+        followedCompanyKeys={followed}
       />
     </>
   );
@@ -86,21 +87,7 @@ export default async function NomadPage({ searchParams }: { searchParams: Promis
       >
         Skip to main content
       </a>
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <Logo />
-          <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Nomad Center">
-            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300 md:inline-flex">
-              <Globe size={12} /> Remote work hub
-            </span>
-            <ThemeToggle />
-            <Link href="/login?next=%2Fnomad" className="btn btn-ghost btn-sm">Sign in</Link>
-            <Link href="/register" className="btn btn-primary btn-sm">
-              Get started <ArrowRight size={14} className="hidden sm:inline" />
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <PublicNomadHeader loginHref="/login?next=%2Fnomad" />
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
         {content}
         <p className="mt-8 text-center text-xs leading-relaxed text-muted">

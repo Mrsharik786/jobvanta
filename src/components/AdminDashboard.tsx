@@ -273,7 +273,7 @@ export function AdminDashboard() {
             <div key={r.id} className="card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2"><span className={cn('badge', r.status === 'OPEN' ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-soft text-muted')}>{r.status}</span><span className="badge bg-soft text-muted">{r.reason}</span><span className="text-[11px] text-muted">{formatDateTime(r.createdAt)}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><span className={cn('badge', r.status === 'OPEN' ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-soft text-muted')}>{r.status}</span><span className="badge bg-soft text-muted">{r.reason === 'REMOTE_LABEL' ? 'Wrong remote label' : r.reason}</span><span className="text-[11px] text-muted">{formatDateTime(r.createdAt)}</span></div>
                   <p className="mt-2 text-sm font-bold text-ink">{r.jobTitle} <span className="font-normal text-muted">at {r.jobCompany}</span> <span className="font-normal text-muted">· job status {r.jobStatus}</span></p>
                   <p className="mt-1 text-xs text-muted">Reported by {r.reporterName} ({r.reporterEmail})</p>
                   {r.details && <p className="mt-2 rounded-xl bg-soft p-3 text-xs leading-relaxed text-ink">{r.details}</p>}

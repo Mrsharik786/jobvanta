@@ -2,6 +2,9 @@ import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { jobs } from '@/db/schema';
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { COUNTRY_OPTIONS } from '@/lib/countries';
+import { REMOTE_SCOPE_LABELS } from '@/lib/remote-prefs';
+import type { RemoteScope } from '@/lib/types';
 
 export interface NomadPayGroup {
   label: string;
@@ -26,6 +29,8 @@ export interface NomadPayInsights {
   yearlyMedianUsd: number | null;
   byLevel: NomadPayGroup[];
   byRole: NomadPayGroup[];
+  byScope: NomadPayGroup[];
+  byCountry: NomadPayGroup[];
   comparison: { onSitePaid: number; onSiteMedianMid: number | null; differencePct: number | null };
   methodology: string;
   generatedAt: string;
@@ -36,6 +41,8 @@ interface PayRow {
   category: string;
   industry: string;
   salaryPeriod: string | null;
+  remoteScope: string;
+  country: string;
   min: number;
   max: number;
   mid: number;
@@ -115,6 +122,8 @@ export async function getNomadPayInsights(): Promise<NomadPayInsights> {
       category: jobs.category,
       industry: jobs.industry,
       salaryPeriod: jobs.salaryPeriod,
+      remoteScope: jobs.remoteScope,
+      location: jobs.location,
       salaryAnnualUsdMin: jobs.salaryAnnualUsdMin,
       salaryAnnualUsdMax: jobs.salaryAnnualUsdMax,
     })
@@ -128,11 +137,14 @@ export async function getNomadPayInsights(): Promise<NomadPayInsights> {
 
   for (const row of rows) {
     const isRemote = row.isRemote || row.workplaceType === 'REMOTE';
+    const country = COUNTRY_OPTIONS.find((c) => new RegExp(c.pattern, 'i').test(row.location || ''))?.label ?? '';
     const extra = {
       experienceLevel: row.experienceLevel,
       category: row.category || '',
       industry: row.industry || '',
       salaryPeriod: row.salaryPeriod,
+      remoteScope: (row.remoteScope as RemoteScope) || 'UNKNOWN',
+      country,
     };
     if (isRemote) {
       remoteTotal += 1;
@@ -192,13 +204,41 @@ export async function getNomadPayInsights(): Promise<NomadPayInsights> {
     .sort((a, b) => b.count - a.count || b.medianMid - a.medianMid)
     .slice(0, 6);
 
+  // Pay by remote eligibility scope (groups with at least 2 paid remote listings).
+  const scopeOrder: RemoteScope[] = ['WORLDWIDE', 'REGION', 'COUNTRY', 'UNKNOWN'];
+  const scopeGroups = new Map<string, PayRow[]>();
+  for (const row of remotePaid) {
+    const label = REMOTE_SCOPE_LABELS[row.remoteScope as RemoteScope] ?? 'Region not stated';
+    const list = scopeGroups.get(label) ?? [];
+    list.push(row);
+    scopeGroups.set(label, list);
+  }
+  const byScope = scopeOrder
+    .map((scope) => ({ label: REMOTE_SCOPE_LABELS[scope], rows: scopeGroups.get(REMOTE_SCOPE_LABELS[scope]) ?? [] }))
+    .filter((entry) => entry.rows.length >= 2)
+    .map((entry) => summarize(entry.label, entry.rows));
+
+  // Pay by country named in the listing location (groups with at least 2 paid remote listings).
+  const countryGroups = new Map<string, PayRow[]>();
+  for (const row of remotePaid) {
+    if (!row.country) continue;
+    const list = countryGroups.get(row.country) ?? [];
+    list.push(row);
+    countryGroups.set(row.country, list);
+  }
+  const byCountry = Array.from(countryGroups.entries())
+    .filter(([, list]) => list.length >= 2)
+    .map(([label, list]) => summarize(label, list))
+    .sort((a, b) => b.count - a.count || b.medianMid - a.medianMid)
+    .slice(0, 8);
+
   const onSiteMid = onSitePaid.length > 0 ? median(onSitePaid.map((r) => r.mid)) : null;
   const differencePct =
     medianMid != null && onSiteMid != null && onSiteMid > 0 ? Math.round(((medianMid - onSiteMid) / onSiteMid) * 100) : null;
 
   const methodology =
     `Based on ${remotePaidCount.toLocaleString('en-US')} active remote listing${remotePaidCount === 1 ? '' : 's'} that ${remotePaidCount === 1 ? 'states' : 'state'} pay, converted to USD per year with fixed exchange rates. ` +
-    `Pay by level and role only shows groups with at least 2 paid remote listings. ` +
+    `Pay by level, role, eligibility, and country only shows groups with at least 2 paid remote listings. Country groups use the country named in the listing location. ` +
     `Remote vs on-site compares remote listings with ${onSitePaid.length.toLocaleString('en-US')} on-site listing${onSitePaid.length === 1 ? '' : 's'} that state pay. Not a market survey.`;
 
   const insights: NomadPayInsights = {
@@ -216,6 +256,8 @@ export async function getNomadPayInsights(): Promise<NomadPayInsights> {
     yearlyMedianUsd,
     byLevel,
     byRole,
+    byScope,
+    byCountry,
     comparison: { onSitePaid: onSitePaid.length, onSiteMedianMid: onSiteMid, differencePct },
     methodology,
     generatedAt: new Date().toISOString(),
