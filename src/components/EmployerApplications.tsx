@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { BriefcaseBusiness, CalendarClock, ChevronRight, Loader2, Mail, MessageSquare, Save, Search, Send, Users, X } from 'lucide-react';
 import { Alert, CompanyAvatar, EmptyState, MatchRing } from './ui';
+import { ShortlistButton } from './ShortlistButton';
+import { ScorecardPanel } from './ScorecardPanel';
+import { InterviewScheduler } from './InterviewScheduler';
+import { CandidateCompare } from './CandidateCompare';
 import { APPLICATION_STATUS_LABELS, type ApplicationStatus } from '@/lib/types';
 import { cn, formatDate, formatDateTime, timeAgo } from '@/lib/utils';
 
@@ -17,7 +21,7 @@ interface Candidate {
 }
 
 interface EmpApp {
-  id: string; status: ApplicationStatus; source: string; coverLetter: string | null; employerNotes: string | null; appliedAt: string | null; interviewAt: string | null; createdAt: string; updatedAt: string;
+  id: string; status: ApplicationStatus; source: string; coverLetter: string | null; employerNotes: string | null; shortlisted?: boolean; scorecards?: { count: number; averageRating: number | null; recommendations: string[] }; appliedAt: string | null; interviewAt: string | null; createdAt: string; updatedAt: string;
   job: { id: string; title: string; location: string; employmentType: string; status: string };
   candidate: Candidate;
   resume: { id: string; name: string; parsedData: unknown; atsScore: number; source: string; hasFile: boolean } | null;
@@ -50,6 +54,9 @@ export function EmployerApplications() {
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [messaging, setMessaging] = useState(false);
+  const [shortlistOnly, setShortlistOnly] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -124,9 +131,10 @@ export function EmployerApplications() {
     return apps.filter((a) => {
       if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
       if (jobFilter !== 'ALL' && a.job.id !== jobFilter) return false;
+      if (shortlistOnly && !a.shortlisted) return false;
       return !q || `${a.candidate.name} ${a.candidate.email} ${a.job.title} ${a.candidate.skills.join(' ')}`.toLowerCase().includes(q);
     });
-  }, [apps, query, statusFilter, jobFilter]);
+  }, [apps, query, statusFilter, jobFilter, shortlistOnly]);
 
   if (loading) return <div className="grid gap-3">{[1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl border border-line bg-card" />)}</div>;
 
@@ -146,17 +154,36 @@ export function EmployerApplications() {
         <EmptyState icon={Users} title="No applicants yet" description="Applications to your JOBVANTA-hosted jobs appear here. Share your listings or post a role to start receiving candidates." action={<Link href="/employer/jobs/new" className="btn btn-primary">Post a job</Link>} />
       ) : (
         <>
-          <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-[1fr_auto_auto]">
+          <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-[1fr_auto_auto_auto]">
             <div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input className="input py-2 pl-9 text-sm" placeholder="Search candidates, skills, or jobs" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search applicants" /></div>
             <select className="select py-2 text-sm" value={jobFilter} onChange={(e) => setJobFilter(e.target.value)} aria-label="Filter by job"><option value="ALL">All jobs</option>{jobsList.map(([id, title]) => <option key={id} value={id}>{title}</option>)}</select>
             <select className="select py-2 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status"><option value="ALL">All statuses</option>{STATUS_OPTIONS.map((s) => <option key={s} value={s}>{APPLICATION_STATUS_LABELS[s]}</option>)}</select>
+            <button type="button" onClick={() => setShortlistOnly((v) => !v)} aria-pressed={shortlistOnly} className={cn('chip justify-center py-2', shortlistOnly && 'chip-active')}>Shortlisted only</button>
           </div>
+
+          {compareIds.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-brand-soft px-3 py-2 text-xs">
+              <span className="font-semibold text-ink">{compareIds.length} selected for comparison (pick 2–4)</span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setCompareOpen(true)} disabled={compareIds.length < 2} className="btn btn-primary btn-sm">Compare selected</button>
+                <button type="button" onClick={() => setCompareIds([])} className="btn btn-ghost btn-sm">Clear</button>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-3">
             {filtered.length === 0 && <p className="card p-8 text-center text-sm text-muted">No applicants match these filters.</p>}
             {filtered.map((a) => (
-              <button key={a.id} type="button" onClick={() => openEditor(a)} className="card group block w-full cursor-pointer p-4 text-left transition-all hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-pop sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div key={a.id} className="card group flex items-start gap-2 p-3 transition-all hover:border-brand/30 hover:shadow-pop sm:p-4">
+                <input
+                  type="checkbox"
+                  checked={compareIds.includes(a.id)}
+                  disabled={!compareIds.includes(a.id) && compareIds.length >= 4}
+                  onChange={(e) => setCompareIds((prev) => (e.target.checked ? (prev.includes(a.id) ? prev : [...prev, a.id].slice(0, 4)) : prev.filter((x) => x !== a.id)))}
+                  className="mt-4 h-4 w-4 shrink-0 cursor-pointer accent-[var(--brand)]"
+                  aria-label={`Select ${a.candidate.name} for comparison`}
+                />
+                <button type="button" onClick={() => openEditor(a)} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-3 rounded-xl p-1 text-left sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-display text-sm font-bold text-brand">{a.candidate.name.slice(0, 2).toUpperCase()}</span>
                     <div className="min-w-0">
@@ -165,12 +192,15 @@ export function EmployerApplications() {
                       <p className="mt-1 text-xs text-muted">Applied to <span className="font-semibold text-ink">{a.job.title}</span> · {a.appliedAt ? timeAgo(a.appliedAt) : timeAgo(a.createdAt)}</p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
                     <span className={cn('badge', STATUS_TONE[a.status] ?? 'bg-soft text-muted')}>{APPLICATION_STATUS_LABELS[a.status] ?? a.status}</span>
+                    {a.shortlisted && <span className="badge bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Shortlisted</span>}
+                    {a.scorecards && a.scorecards.count > 0 && <span className="text-[11px] text-muted">{a.scorecards.count} scorecard{a.scorecards.count === 1 ? '' : 's'}{a.scorecards.averageRating != null ? ` · avg ${a.scorecards.averageRating.toFixed(1)}/5` : ''}</span>}
                     {a.resume && <span className="text-[11px] text-muted">Resume ATS {a.resume.atsScore}</span>}
                   </div>
-                </div>
-              </button>
+                </button>
+                <ShortlistButton applicationId={a.id} initial={Boolean(a.shortlisted)} compact onChange={(v) => setApps((prev) => prev.map((x) => (x.id === a.id ? { ...x, shortlisted: v } : x)))} className="mt-4 shrink-0" />
+              </div>
             ))}
           </div>
         </>
@@ -189,7 +219,10 @@ export function EmployerApplications() {
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted"><a href={`mailto:${openApp.candidate.email}`} className="inline-flex items-center gap-1 text-brand hover:underline"><Mail size={12} />{openApp.candidate.email}</a>{openApp.coverLetter && <span className="inline-flex items-center gap-1"><MessageSquare size={12} />Cover letter included</span>}</p>
                 </div>
               </div>
-              <button type="button" onClick={close} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-soft" aria-label="Close"><X size={18} /></button>
+              <div className="flex shrink-0 items-center gap-2">
+                <ShortlistButton applicationId={openApp.id} initial={Boolean(openApp.shortlisted)} onChange={(v) => setApps((prev) => prev.map((x) => (x.id === openApp.id ? { ...x, shortlisted: v } : x)))} />
+                <button type="button" onClick={close} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-soft" aria-label="Close"><X size={18} /></button>
+              </div>
             </div>
 
             {modalError && <Alert tone="error" className="mb-4">{modalError}</Alert>}
@@ -263,6 +296,14 @@ export function EmployerApplications() {
                 </section>
 
                 <section className="border-t border-line pt-5">
+                  <InterviewScheduler applicationId={openApp.id} />
+                </section>
+
+                <section className="border-t border-line pt-5">
+                  <ScorecardPanel applicationId={openApp.id} />
+                </section>
+
+                <section className="border-t border-line pt-5">
                   <h3 className="mb-1 font-display text-sm font-bold text-ink">Message candidate</h3>
                   <p className="mb-3 text-[11px] leading-relaxed text-muted">Sent through JOBVANTA notifications. The candidate&apos;s email is not used unless they reply.</p>
                   <form onSubmit={sendMessage} className="space-y-3">
@@ -275,6 +316,10 @@ export function EmployerApplications() {
             </div>
           </div>
         </div>
+      )}
+
+      {compareOpen && compareIds.length >= 2 && (
+        <CandidateCompare ids={compareIds} onClose={() => setCompareOpen(false)} />
       )}
     </div>
   );

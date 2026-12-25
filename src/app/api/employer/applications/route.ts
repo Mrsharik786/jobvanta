@@ -5,6 +5,7 @@ import { applications, jobs, resumes, users } from '@/db/schema';
 import { ensureUuid, errorResponse, getClientIp, jsonOk, parseJson, requireApiRole, verifySameOrigin } from '@/lib/api';
 import { logAudit } from '@/lib/audit';
 import { requireApiCompany } from '@/lib/employer';
+import { getScorecardSummaries } from '@/lib/scorecards';
 import { ApiError } from '@/lib/errors';
 import { createNotification } from '@/lib/notifications';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -64,18 +65,23 @@ export async function GET() {
       for (const r of primary) fallbackResumes.set(r.userId, r);
     }
 
+    const scorecardSummaries = await getScorecardSummaries(rows.map((r) => r.app.id));
+
     return jsonOk(
       {
         applications: rows.map(({ app, job, candidate, resume }) => {
           const attached = resume?.id
             ? resume
             : fallbackResumes.get(candidate.id) ?? null;
+          const scorecards = scorecardSummaries.get(app.id) ?? { count: 0, averageRating: null, recommendations: [] };
           return {
             id: app.id,
             status: app.status,
+            shortlisted: app.shortlisted,
             source: app.source,
             coverLetter: app.coverLetter,
             employerNotes: app.employerNotes,
+            scorecards,
             appliedAt: app.appliedAt,
             interviewAt: app.interviewAt,
             recruiterName: app.recruiterName,

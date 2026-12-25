@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-  AlertCircle, Building2, CalendarClock, ChevronRight, ClipboardList, Clock, ExternalLink, Loader2, Mail, MapPin, Plus, Search, Trash2, X,
+  AlertCircle, Building2, CalendarClock, Check, ChevronRight, ClipboardList, Clock, Download, ExternalLink, Loader2, Mail, MapPin, Plus, Search, Trash2, X,
 } from 'lucide-react';
 import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, type ApplicationStatus } from '@/lib/types';
-import { EMPLOYMENT_TYPE_LABELS, WORKPLACE_LABELS, cn, formatDate, formatSalary, relativeDeadlineLabel, timeAgo, toDateTimeInput } from '@/lib/utils';
+import { EMPLOYMENT_TYPE_LABELS, WORKPLACE_LABELS, cn, formatDate, formatDateTime, formatSalary, relativeDeadlineLabel, timeAgo, toDateTimeInput } from '@/lib/utils';
 import { Alert, CompanyAvatar, EmptyState } from './ui';
 
 interface AppJob {
@@ -52,6 +52,25 @@ export interface AppItem {
 
 interface ResumeOption { id: string; title: string; isPrimary: boolean }
 
+interface InterviewSlot {
+  id: string;
+  startAt: string;
+  durationMinutes: number;
+  mode: string;
+  location: string;
+  note: string;
+  status: string;
+}
+
+const SLOT_MODE_LABELS: Record<string, string> = { VIDEO: 'Video call', PHONE: 'Phone call', ONSITE: 'On-site', OTHER: 'Other' };
+const SLOT_STATUS_LABELS: Record<string, string> = { PROPOSED: 'Proposed', CONFIRMED: 'Confirmed', DECLINED: 'Declined', CANCELLED: 'Withdrawn' };
+const SLOT_STATUS_TONE: Record<string, string> = {
+  PROPOSED: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  CONFIRMED: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+  DECLINED: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+  CANCELLED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+};
+
 const COLUMN_TONE: Record<ApplicationStatus, string> = {
   SAVED: 'bg-slate-400',
   PLANNING: 'bg-amber-400',
@@ -78,6 +97,11 @@ export function ApplicationsBoard() {
   const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
+  const [slots, setSlots] = useState<InterviewSlot[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState('');
+  const [slotsMsg, setSlotsMsg] = useState('');
+  const [respondingSlot, setRespondingSlot] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -123,11 +147,84 @@ export function ApplicationsBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId, openApp]);
 
+  const openEmployerId = openApp?.job?.employerId ?? null;
+
+  useEffect(() => {
+    setSlotsError('');
+    setSlotsMsg('');
+    setSlots([]);
+    if (!openId || !openEmployerId) {
+      setSlotsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSlotsLoading(true);
+    (async () => {
+      try {
+        const res = await fetch(`/api/applications/${openId}/interview-slots`, { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || 'Could not load interview times.');
+        if (!cancelled) setSlots(data.slots ?? []);
+      } catch (e) {
+        if (!cancelled) setSlotsError(e instanceof Error ? e.message : 'Could not load interview times.');
+      } finally {
+        if (!cancelled) setSlotsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [openId, openEmployerId]);
+
+  async function respondToSlot(slotId: string, action: 'ACCEPT' | 'DECLINE') {
+    if (!openApp) return;
+    setRespondingSlot(slotId);
+    setSlotsError('');
+    setSlotsMsg('');
+    try {
+      const res = await fetch(`/api/applications/${openApp.id}/interview-slots/${slotId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Could not update this interview time.');
+      if (Array.isArray(data.slots)) setSlots(data.slots);
+      if (data.application) {
+        setApps((prev) =>
+          prev.map((a) =>
+            a.id === openApp.id
+              ? {
+                  ...a,
+                  status: data.application.status ?? a.status,
+                  interviewAt: data.application.interviewAt ?? a.interviewAt,
+                  updatedAt: data.application.updatedAt ?? a.updatedAt,
+                }
+              : a,
+          ),
+        );
+        setForm((f) => ({
+          ...f,
+          status: data.application.status ?? f.status,
+          interviewAt: data.application.interviewAt ? toDateTimeInput(data.application.interviewAt) : f.interviewAt,
+        }));
+      }
+      setSlotsMsg(action === 'ACCEPT' ? 'Interview confirmed. Your tracker now shows the scheduled time.' : 'Time declined. The employer can propose another time.');
+    } catch (e) {
+      setSlotsError(e instanceof Error ? e.message : 'Could not update this interview time.');
+    } finally {
+      setRespondingSlot(null);
+    }
+  }
+
   function closeEditor() {
     setOpenId(null);
     setForm({});
     setFormError('');
     setSavedMsg('');
+    setSlots([]);
+    setSlotsError('');
+    setSlotsMsg('');
     try {
       window.history.replaceState(null, '', '/applications');
     } catch { /* ignore */ }
@@ -380,6 +477,67 @@ export function ApplicationsBoard() {
                 <textarea className="textarea mt-3 min-h-[150px] bg-card" maxLength={30000} placeholder="A role-focused version of your resume." value={form.tailoredResume ?? ''} onChange={(e) => setForm((f) => ({ ...f, tailoredResume: e.target.value }))} />
               </details>
             </div>
+
+            {openApp.job?.employerId && (
+              <section className="mt-5 rounded-2xl border border-line bg-soft/40 p-4">
+                <div className="mb-3 flex items-start gap-2">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><CalendarClock size={16} /></span>
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-ink">Interview scheduling</h3>
+                    <p className="text-[11px] leading-relaxed text-muted">Accept a time the employer proposed to confirm it in your tracker, or decline it and wait for another time.</p>
+                  </div>
+                </div>
+                {slotsError && <Alert tone="error" className="mb-3">{slotsError}</Alert>}
+                {slotsMsg && <Alert tone="success" className="mb-3">{slotsMsg}</Alert>}
+                {slotsLoading ? (
+                  <p className="flex items-center gap-2 text-xs text-muted"><Loader2 size={13} className="animate-spin" /> Loading interview times…</p>
+                ) : slots.length === 0 ? (
+                  <p className="text-xs leading-relaxed text-muted">No interview times yet. When the employer proposes times, they show up here.</p>
+                ) : (
+                  <div className="grid gap-2">
+                    {slots.map((slot) => {
+                      const isProposed = slot.status === 'PROPOSED';
+                      const isConfirmed = slot.status === 'CONFIRMED';
+                      const past = new Date(slot.startAt).getTime() <= Date.now();
+                      return (
+                        <div key={slot.id} className={cn('rounded-xl border bg-card p-3', isConfirmed ? 'border-emerald-300 dark:border-emerald-800' : 'border-line')}>
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-ink">{formatDateTime(slot.startAt)}</p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+                                <span className="inline-flex items-center gap-1"><Clock size={11} />{slot.durationMinutes} min</span>
+                                <span>{SLOT_MODE_LABELS[slot.mode] ?? slot.mode}</span>
+                                {slot.location && (
+                                  <span className="inline-flex min-w-0 items-center gap-1"><MapPin size={11} className="shrink-0" />{/^https?:\/\//i.test(slot.location) ? <a href={slot.location} target="_blank" rel="noopener noreferrer" className="break-all text-brand hover:underline">{slot.location}</a> : <span className="break-words">{slot.location}</span>}</span>
+                                )}
+                              </p>
+                              {slot.note && <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-muted">{slot.note}</p>}
+                            </div>
+                            <span className={cn('badge shrink-0', SLOT_STATUS_TONE[slot.status] ?? 'bg-soft text-muted')}>{SLOT_STATUS_LABELS[slot.status] ?? slot.status}</span>
+                          </div>
+                          {isProposed && (
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              <button type="button" onClick={() => respondToSlot(slot.id, 'ACCEPT')} disabled={respondingSlot !== null || past} className="btn btn-primary btn-sm">
+                                {respondingSlot === slot.id ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Accept time
+                              </button>
+                              <button type="button" onClick={() => respondToSlot(slot.id, 'DECLINE')} disabled={respondingSlot !== null || past} className="btn btn-secondary btn-sm">
+                                <X size={13} /> Decline
+                              </button>
+                              {past && <span className="text-[11px] text-muted">This time has passed. Ask the employer for a new time.</span>}
+                            </div>
+                          )}
+                          {isConfirmed && (
+                            <div className="mt-3">
+                              <a href={`/api/applications/${openApp.id}/interview.ics?slotId=${slot.id}`} className="btn btn-secondary btn-sm"><Download size={13} /> Add to calendar (.ics)</a>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
 
             {openApp.job && !openApp.job.employerId && (
               <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted"><AlertCircle size={13} className="mt-0.5 shrink-0" /> This job lives on an external site. Changing the status here only updates your personal tracker; it does not contact the employer.</p>

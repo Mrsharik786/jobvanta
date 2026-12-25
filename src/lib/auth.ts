@@ -59,6 +59,7 @@ function toPublicUser(row: typeof users.$inferSelect): PublicUser {
     settings,
     onboarded: row.onboarded,
     suspended: row.suspended,
+    emailVerified: Boolean(row.emailVerifiedAt),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -179,6 +180,8 @@ export async function registerUser(input: RegisterInput): Promise<PublicUser> {
       profile: { ...EMPTY_PROFILE },
       settings: { ...DEFAULT_SETTINGS },
       onboarded: role === 'EMPLOYER' || role === 'ADMIN',
+      // Accounts created as admins through ADMIN_EMAILS are trusted; everyone else verifies by email.
+      emailVerifiedAt: role === 'ADMIN' ? new Date() : null,
     })
     .returning();
 

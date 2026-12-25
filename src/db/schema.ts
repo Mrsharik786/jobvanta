@@ -42,6 +42,7 @@ export const users = pgTable(
     settings: jsonb('settings').$type<UserSettings>().notNull().default(sql`'{}'::jsonb`),
     onboarded: boolean('onboarded').notNull().default(false),
     suspended: boolean('suspended').notNull().default(false),
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [uniqueIndex('users_email_unique').on(t.email), index('users_role_idx').on(t.role)],
@@ -196,6 +197,7 @@ export const applications = pgTable(
     tailoredResume: text('tailored_resume').notNull().default(''),
     notes: text('notes').notNull().default(''),
     employerNotes: text('employer_notes').notNull().default(''),
+    shortlisted: boolean('shortlisted').notNull().default(false),
     interviewAt: timestamp('interview_at', { withTimezone: true }),
     recruiterName: text('recruiter_name').notNull().default(''),
     recruiterEmail: text('recruiter_email').notNull().default(''),
@@ -352,6 +354,93 @@ export const outreachMessages = pgTable('outreach_messages', {
   body: text('body').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const authTokens = pgTable(
+  'auth_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('auth_tokens_token_hash_unique').on(t.tokenHash), index('auth_tokens_user_type_idx').on(t.userId, t.type)],
+);
+
+export const savedSearches = pgTable(
+  'saved_searches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    params: jsonb('params').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    alertsEnabled: boolean('alerts_enabled').notNull().default(true),
+    lastNotifiedAt: timestamp('last_notified_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index('saved_searches_user_idx').on(t.userId), index('saved_searches_alerts_idx').on(t.alertsEnabled)],
+);
+
+export const companyMembers = pgTable(
+  'company_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().default('RECRUITER'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('company_members_company_user_unique').on(t.companyId, t.userId), index('company_members_user_idx').on(t.userId)],
+);
+
+export const interviewSlots = pgTable(
+  'interview_slots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => applications.id, { onDelete: 'cascade' }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    startAt: timestamp('start_at', { withTimezone: true }).notNull(),
+    durationMinutes: integer('duration_minutes').notNull().default(45),
+    mode: text('mode').notNull().default('VIDEO'),
+    location: text('location').notNull().default(''),
+    note: text('note').notNull().default(''),
+    status: text('status').notNull().default('PROPOSED'),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index('interview_slots_application_idx').on(t.applicationId), index('interview_slots_status_idx').on(t.status)],
+);
+
+export const applicationScorecards = pgTable(
+  'application_scorecards',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => applications.id, { onDelete: 'cascade' }),
+    authorUserId: uuid('author_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    rating: integer('rating').notNull().default(0),
+    recommendation: text('recommendation').notNull().default('NEUTRAL'),
+    strengths: text('strengths').notNull().default(''),
+    concerns: text('concerns').notNull().default(''),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('application_scorecards_app_author_unique').on(t.applicationId, t.authorUserId), index('application_scorecards_app_idx').on(t.applicationId)],
+);
 
 export const platformSettings = pgTable('platform_settings', {
   key: text('key').primaryKey(),

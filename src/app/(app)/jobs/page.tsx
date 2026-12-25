@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { requireUser } from '@/lib/auth';
-import { getJobFacets, parseJobQuery, searchJobs } from '@/lib/jobs/search';
+import { COUNTRY_OPTIONS, getJobFacets, parseJobQuery, searchJobs } from '@/lib/jobs/search';
 import { AppShell } from '@/components/AppShell';
 import { JobsExplorer } from '@/components/JobsExplorer';
 import { PageHeader } from '@/components/ui';
@@ -23,6 +23,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const [result, facets] = await Promise.all([searchJobs(params, user), getJobFacets()]);
   // Normalize to a plain serializable object for the client component.
   const initialParams = JSON.parse(JSON.stringify({ ...params, page: result.page, limit: params.limit ?? 12 }));
+  const countries = COUNTRY_OPTIONS.map(({ value, label }) => ({ value, label }));
 
   return (
     <AppShell user={user}>
@@ -31,7 +32,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         title="Discover Jobs"
         description={`Search ${facets.totalActive.toLocaleString()} live listings from official job sources. Filter by workplace, pay, experience, and more — then open any role for your full match breakdown.`}
       />
-      <JobsExplorer initialParams={initialParams} initialResult={result} facets={facets} />
+      <JobsExplorer initialParams={initialParams} initialResult={result} facets={facets} countries={countries} />
     </AppShell>
   );
 }

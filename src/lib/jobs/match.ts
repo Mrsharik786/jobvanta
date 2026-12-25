@@ -278,6 +278,7 @@ export function scoreJob(profile: UserProfile, job: JobRecord): JobMatch | null 
 
   // 4. Certifications / licenses
   let certValue: number | null = null;
+  let missingCertNames: string[] = [];
   const requiredCerts = certificationRequirements(job);
   if (requiredCerts.length > 0) {
     const userCertText = `${profile.certifications.join(' ')} ${userSkillsList.join(' ')}`.toLowerCase();
@@ -288,6 +289,7 @@ export function scoreJob(profile: UserProfile, job: JobRecord): JobMatch | null 
       metRequirements.push(`Credential${met.length > 1 ? 's' : ''} found: ${met.join(', ')}.`);
     } else {
       const missing = requiredCerts.filter((c) => !met.includes(c));
+      missingCertNames = missing;
       reasons.push(`Credentials mentioned by the listing: ${requiredCerts.join(', ')}. Not found in your profile: ${missing.join(', ')}.`);
       missingRequirements.push(`Credential not shown in your profile: ${missing.join(', ')}.`);
     }
@@ -353,6 +355,64 @@ export function scoreJob(profile: UserProfile, job: JobRecord): JobMatch | null 
   if (title.reason) reasons.push(title.reason);
   components.push({ key: 'title', weight: 12, value: title.value });
 
+  // Concrete, honest tips built only from the components above. Tips never
+  // change the score by themselves; the profile data has to change.
+  const tips: string[] = [];
+  const addTip = (tip: string) => {
+    if (tip && !tips.includes(tip)) tips.push(tip);
+  };
+  if (missingRequired.length > 0) {
+    const shown = missingRequired.slice(0, 5).join(', ');
+    addTip(
+      missingRequired.length === 1
+        ? `If you have ${shown}, add it to your resume or skills so it counts in your match.`
+        : `If you have these required skills, add them to your resume or skills so they count in your match: ${shown}.`,
+    );
+  }
+  if (missingPreferred.length > 0) {
+    addTip(`Preferred skills not shown in your profile: ${missingPreferred.slice(0, 4).join(', ')}. Add any you have to your profile.`);
+  }
+  if (job.minYears > 0 && userYears < job.minYears) {
+    const yearsLabel = userYears % 1 === 0 ? String(userYears) : userYears.toFixed(1);
+    addTip(`This role lists ${job.minYears}+ years of experience and your profile shows ${yearsLabel}. Add relevant roles or dates to your experience if they are missing.`);
+  }
+  if (eduValue === 0 && reqEdu !== 'UNKNOWN') {
+    addTip(`The role lists ${EDUCATION_LABELS_FULL[reqEdu]}. Add any completed or in-progress education to your profile.`);
+  }
+  if (missingCertNames.length > 0) {
+    addTip(`Add certifications or licenses you hold to your profile (the listing mentions ${missingCertNames.slice(0, 4).join(', ')}).`);
+  }
+  if (loc.value != null && loc.value < 0.6) {
+    addTip(
+      job.isRemote || job.workplaceType === 'REMOTE'
+        ? 'Update your work preference in Settings if remote work fits you.'
+        : `Add ${job.location} or nearby areas to your preferred locations, or change your work preference in Settings, if you would consider this role.`,
+    );
+  }
+  if (profile.desiredSalaryMin == null || profile.desiredSalaryMin <= 0) {
+    if (job.salaryAnnualUsdMax || job.salaryAnnualUsdMin) addTip('Set a minimum salary target in Settings so pay fit can be scored.');
+  } else if (salaryValue != null && salaryValue < 0.92) {
+    addTip('This listing pays below your salary target. Keep your target in Settings or focus on roles that reach it.');
+  }
+  if (title.value != null && title.value < 0.34) {
+    const hasTitle = Boolean(profile.desiredTitle.trim() || (profile.careerPaths ?? []).some((p) => p.title.trim()));
+    addTip(
+      hasTitle
+        ? 'If this role fits your goal, add a similar job title to your desired title or career paths so title alignment is scored.'
+        : 'Add a desired title in Settings so title alignment can be scored.',
+    );
+  }
+  if (profile.employmentTypes.length === 0 && job.employmentType !== 'OTHER') {
+    addTip('Select the employment types you want in Settings so work preferences can be scored.');
+  } else if (job.employmentType !== 'OTHER' && !profile.employmentTypes.includes(job.employmentType as never)) {
+    const typeLabels: Record<string, string> = {
+      FULL_TIME: 'full-time', PART_TIME: 'part-time', CONTRACT: 'contract', FREELANCE: 'freelance', INTERNSHIP: 'an internship',
+      APPRENTICESHIP: 'an apprenticeship', TEMPORARY: 'temporary', VOLUNTEER: 'volunteer',
+    };
+    addTip(`This listing is ${typeLabels[job.employmentType] ?? job.employmentType.toLowerCase()}. Update your employment types in Settings if that changes what you want.`);
+  }
+  const improvementTips = tips.slice(0, 4);
+
   const applicable = components.filter((c): c is { key: keyof MatchBreakdown; weight: number; value: number } => c.value != null);
   const totalWeight = applicable.reduce((sum, c) => sum + c.weight, 0);
   const weighted = applicable.reduce((sum, c) => sum + c.weight * c.value, 0);
@@ -381,6 +441,7 @@ export function scoreJob(profile: UserProfile, job: JobRecord): JobMatch | null 
     missingRequirements,
     reasons: reasons.slice(0, 8),
     missingPreferred,
+    improvementTips,
   };
 }
 

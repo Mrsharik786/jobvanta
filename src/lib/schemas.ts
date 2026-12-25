@@ -32,6 +32,24 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password.').max(128),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().regex(emailRegex, 'Enter a valid email address.').max(254),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(20, 'This reset link is invalid.').max(200),
+  password: z
+    .string()
+    .min(8, 'Use at least 8 characters.')
+    .max(128, 'Password is too long.')
+    .regex(/[A-Za-z]/, 'Include at least one letter.')
+    .regex(/[0-9]/, 'Include at least one number.'),
+});
+
+export const emailTokenSchema = z.object({
+  token: z.string().trim().min(20, 'This link is invalid.').max(200),
+});
+
 const educationEntrySchema = z.object({
   degree: z.string().trim().min(1).max(160),
   field: z.string().trim().max(160).optional(),
@@ -152,6 +170,7 @@ export const profileUpdateSchema = z.object({
         .object({
           frequency: z.enum(['INSTANT', 'DAILY', 'WEEKLY']).optional(),
           newMatches: z.boolean().optional(),
+          savedSearches: z.boolean().optional(),
           jobUpdates: z.boolean().optional(),
           deadlines: z.boolean().optional(),
           interviews: z.boolean().optional(),

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Activity, BadgeCheck, Bot, BriefcaseBusiness, Building2, Database, FileWarning, Flag, Gauge, History, Loader2, Play, RefreshCw, Search, Settings2, ShieldCheck, Trash2, Users, XCircle,
+  Activity, BadgeCheck, Bot, BriefcaseBusiness, Building2, Database, Download, FileWarning, Flag, Gauge, History, Loader2, Play, RefreshCw, Save, Search, Settings2, ShieldCheck, Trash2, Users, XCircle,
 } from 'lucide-react';
 import { Alert, Stat } from './ui';
 import { cn, formatDate, formatDateTime, timeAgo } from '@/lib/utils';
@@ -43,6 +43,8 @@ export function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState('');
   const [settingKey, setSettingKey] = useState('');
   const [settingValue, setSettingValue] = useState('{}');
+  const [limits, setLimits] = useState({ freePerDay: 25, proPerDay: 150, adminPerDay: 0 });
+  const [limitsBusy, setLimitsBusy] = useState(false);
 
   const load = useCallback(async (which: TabId, query = '') => {
     setLoading(true);
@@ -73,6 +75,45 @@ export function AdminDashboard() {
     setStatusFilter('');
     load(tab);
   }, [tab, load]);
+
+  const loadLimits = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/settings', { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json().catch(() => ({}));
+      const row = Array.isArray(json.settings) ? json.settings.find((s: any) => s.key === 'ai.limits') : null;
+      const v = row && row.value && typeof row.value === 'object' ? row.value : {};
+      const num = (x: any, fallback: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(10000, Math.floor(x))) : fallback);
+      setLimits({ freePerDay: num(v.freePerDay, 25), proPerDay: num(v.proPerDay, 150), adminPerDay: num(v.adminPerDay, 0) });
+    } catch {
+      // Keep the current values when the settings request fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'ai') loadLimits();
+  }, [tab, loadLimits]);
+
+  async function saveLimits(e: React.FormEvent) {
+    e.preventDefault();
+    setLimitsBusy(true); setError(''); setNotice('');
+    try {
+      const clean = {
+        freePerDay: Math.max(0, Math.min(10000, Math.floor(Number(limits.freePerDay) || 0))),
+        proPerDay: Math.max(0, Math.min(10000, Math.floor(Number(limits.proPerDay) || 0))),
+        adminPerDay: Math.max(0, Math.min(10000, Math.floor(Number(limits.adminPerDay) || 0))),
+      };
+      const res = await fetch('/api/admin/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'ai.limits', value: clean }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Could not save AI limits.');
+      setLimits(clean);
+      setNotice(`AI limits saved. Free: ${clean.freePerDay}/day, Pro: ${clean.proPerDay}/day, Admin: ${clean.adminPerDay === 0 ? 'unlimited' : `${clean.adminPerDay}/day`}.`);
+    } catch (e2) {
+      setError(e2 instanceof Error ? e2.message : 'Could not save AI limits.');
+    } finally {
+      setLimitsBusy(false);
+    }
+  }
 
   async function act(label: string, url: string, method: string, body?: unknown, successMsg?: string) {
     setBusy(label); setError(''); setNotice('');
@@ -320,6 +361,17 @@ export function AdminDashboard() {
             <section className="card p-5"><h2 className="mb-3 font-display text-base font-bold text-ink">By provider</h2>{data.byProvider.length === 0 ? <p className="text-sm text-muted">No AI usage recorded in the last 30 days.</p> : data.byProvider.map((p: any) => <div key={p.provider} className="flex items-center justify-between border-b border-line py-2 text-xs last:border-0"><span className="font-semibold text-ink">{p.provider}</span><span className="text-muted">{p.requests} requests · {p.failures} failed · {p.tokens} tokens</span></div>)}</section>
             <section className="card p-5"><h2 className="mb-3 font-display text-base font-bold text-ink">By feature</h2>{data.byOperation.length === 0 ? <p className="text-sm text-muted">No usage yet.</p> : data.byOperation.map((p: any) => <div key={p.operation} className="flex items-center justify-between border-b border-line py-2 text-xs last:border-0"><span className="font-semibold text-ink">{p.operation.replaceAll('_', ' ')}</span><span className="text-muted">{p.requests} requests · avg {p.avgMs} ms</span></div>)}</section>
           </div>
+          <section className="card p-5">
+            <h2 className="font-display text-base font-bold text-ink">Daily AI limits by plan</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">Cap external AI calls per user each UTC day so spend stays predictable. Use 0 for unlimited. Limits apply only when an external AI provider is configured; the built-in engine is free and never counted.</p>
+            <form onSubmit={saveLimits} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+              <div><label htmlFor="ai-limit-free" className="label text-xs">Free plan calls per day</label><input id="ai-limit-free" type="number" min={0} max={10000} step={1} className="input py-2 text-sm" value={limits.freePerDay} onChange={(e) => setLimits((p) => ({ ...p, freePerDay: Number(e.target.value) }))} /></div>
+              <div><label htmlFor="ai-limit-pro" className="label text-xs">Pro plan calls per day</label><input id="ai-limit-pro" type="number" min={0} max={10000} step={1} className="input py-2 text-sm" value={limits.proPerDay} onChange={(e) => setLimits((p) => ({ ...p, proPerDay: Number(e.target.value) }))} /></div>
+              <div><label htmlFor="ai-limit-admin" className="label text-xs">Admin calls per day</label><input id="ai-limit-admin" type="number" min={0} max={10000} step={1} className="input py-2 text-sm" value={limits.adminPerDay} onChange={(e) => setLimits((p) => ({ ...p, adminPerDay: Number(e.target.value) }))} /></div>
+              <button type="submit" disabled={limitsBusy} className="btn btn-primary btn-sm sm:mb-0.5">{limitsBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save limits</button>
+            </form>
+            <p className="mt-2 text-[11px] text-muted">0 = unlimited. Counts reset at 00:00 UTC.</p>
+          </section>
           <section className="card p-5"><h2 className="mb-3 font-display text-base font-bold text-ink">Recent requests</h2>
             {data.recent.length === 0 ? <p className="text-sm text-muted">No requests recorded.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-[11px] uppercase tracking-wide text-muted"><tr><th className="pb-2 pr-3">When</th><th className="pb-2 pr-3">Feature</th><th className="pb-2 pr-3">Provider</th><th className="pb-2 pr-3">Model</th><th className="pb-2 pr-3">Tokens</th><th className="pb-2 pr-3">Duration</th><th className="pb-2">Result</th></tr></thead><tbody className="divide-y divide-line">{data.recent.slice(0, 40).map((r: any) => <tr key={r.id}><td className="py-2 pr-3 text-muted">{formatDateTime(r.createdAt)}</td><td className="py-2 pr-3 font-semibold text-ink">{r.operation}</td><td className="py-2 pr-3">{r.provider}</td><td className="py-2 pr-3 text-muted">{r.model}</td><td className="py-2 pr-3">{r.tokensIn + r.tokensOut}</td><td className="py-2 pr-3">{r.durationMs} ms</td><td className="py-2">{r.success ? 'OK' : `Failed${r.error ? `: ${r.error.slice(0, 40)}` : ''}`}</td></tr>)}</tbody></table></div>}
           </section>
@@ -327,7 +379,17 @@ export function AdminDashboard() {
       )}
 
       {data && tab === 'settings' && (
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          <section className="card p-5">
+            <h2 className="mb-1 flex items-center gap-2 font-display text-base font-bold text-ink"><Download size={16} className="text-brand" /> Data exports</h2>
+            <p className="mb-3 text-xs leading-relaxed text-muted">Download up to 5,000 of the newest records as a CSV file. Files are generated on request and are not stored on the server.</p>
+            <div className="flex flex-wrap gap-2">
+              <a href="/api/admin/export?type=audit" download className="btn btn-secondary btn-sm"><Download size={14} /> Audit log CSV</a>
+              <a href="/api/admin/export?type=discovery" download className="btn btn-secondary btn-sm"><Download size={14} /> Discovery runs CSV</a>
+              <a href="/api/admin/export?type=ai-usage" download className="btn btn-secondary btn-sm"><Download size={14} /> AI usage CSV</a>
+            </div>
+          </section>
+          <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <section className="space-y-3">
             <h2 className="font-display text-base font-bold text-ink">Stored settings ({data.settings.length})</h2>
             {data.settings.length === 0 && <p className="card p-6 text-sm text-muted">No platform settings have been saved yet. Add one on the right — for example <code className="rounded bg-soft px-1">site.announcement</code> with {'{"text": "Welcome!"}'}.</p>}
@@ -348,6 +410,7 @@ export function AdminDashboard() {
               <button type="submit" disabled={busy !== ''} className="btn btn-primary btn-sm w-full">{busy === 'setting' ? <Loader2 size={14} className="animate-spin" /> : null} Save setting</button>
             </form>
           </section>
+          </div>
         </div>
       )}
 

@@ -14,7 +14,7 @@ async function main() {
 
   if (existing[0]) {
     if (existing[0].role !== 'ADMIN' && (isAdminEmail(email) || process.env.FORCE_ADMIN === 'true')) {
-      await db.update(users).set({ role: 'ADMIN', updatedAt: new Date() }).where(eq(users.id, existing[0].id));
+      await db.update(users).set({ role: 'ADMIN', emailVerifiedAt: existing[0].emailVerifiedAt ?? new Date(), updatedAt: new Date() }).where(eq(users.id, existing[0].id));
       console.log(`Upgraded ${email} to ADMIN.`);
     } else {
       console.log(`Admin account already exists: ${email}`);
@@ -35,6 +35,7 @@ async function main() {
     profile: { ...EMPTY_PROFILE, openToWork: false, searchable: false },
     settings: { ...DEFAULT_SETTINGS },
     onboarded: true,
+    emailVerifiedAt: new Date(),
   });
   console.log(`Created admin account: ${email}`);
 }

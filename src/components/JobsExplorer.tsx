@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Filter, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import Link from 'next/link';
+import { Bookmark, Check, Filter, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { JobFacets, JobSearchParams, JobSearchResult } from '@/lib/jobs/search';
 import { EMPLOYMENT_TYPE_LABELS, EXPERIENCE_LABELS } from '@/lib/utils';
 import { JobCard } from './JobCard';
@@ -31,8 +32,11 @@ function serialize(p: JobSearchParams): string {
   if (p.workplace) sp.set('workplace', p.workplace);
   if (p.employmentTypes?.length) sp.set('type', p.employmentTypes.join(','));
   if (p.experienceLevels?.length) sp.set('level', p.experienceLevels.join(','));
+  if (p.education?.length) sp.set('education', p.education.join(','));
   if (p.industries?.length) sp.set('industry', p.industries.join(','));
   if (p.source) sp.set('source', p.source);
+  if (p.country) sp.set('country', p.country);
+  if (p.currency) sp.set('currency', p.currency);
   if (p.minSalaryAnnual) sp.set('minSalary', String(p.minSalaryAnnual));
   if (p.postedDays) sp.set('posted', String(p.postedDays));
   if (p.sort) sp.set('sort', p.sort);
@@ -42,9 +46,33 @@ function serialize(p: JobSearchParams): string {
   return sp.toString();
 }
 
-const EMPTY: JobSearchParams = { q: '', location: '', workplace: '', employmentTypes: [], experienceLevels: [], industries: [], source: '', minSalaryAnnual: null, postedDays: null, sort: 'recent', page: 1, limit: 12, category: '' };
+const EMPTY: JobSearchParams = { q: '', location: '', workplace: '', employmentTypes: [], experienceLevels: [], education: [], industries: [], source: '', country: '', currency: '', minSalaryAnnual: null, postedDays: null, sort: 'recent', page: 1, limit: 12, category: '' };
 
-export function JobsExplorer({ initialParams, initialResult, facets }: { initialParams: JobSearchParams; initialResult: JobSearchResult; facets: JobFacets }) {
+const CATEGORY_NAMES: Record<string, string> = {
+  best: 'Best matches',
+  recent: 'Recent jobs',
+  near: 'Jobs near me',
+  remote: 'Remote jobs',
+  entry: 'Entry-level jobs',
+  'no-experience': 'No experience required',
+  internships: 'Internships',
+  apprenticeships: 'Apprenticeships',
+  'high-paying': 'High-paying jobs',
+  skills: 'Jobs matching my skills',
+  'may-qualify': 'Jobs I may qualify for',
+};
+
+export function JobsExplorer({
+  initialParams,
+  initialResult,
+  facets,
+  countries = [],
+}: {
+  initialParams: JobSearchParams;
+  initialResult: JobSearchResult;
+  facets: JobFacets;
+  countries?: Array<{ value: string; label: string }>;
+}) {
   const [params, setParams] = useState<JobSearchParams>({ ...EMPTY, ...initialParams });
   const [result, setResult] = useState<JobSearchResult>(initialResult);
   const [searchText, setSearchText] = useState(initialParams.q ?? '');
@@ -53,6 +81,12 @@ export function JobsExplorer({ initialParams, initialResult, facets }: { initial
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saveNeedAuth, setSaveNeedAuth] = useState(false);
+  const [saveMsg, setSaveMsg] = useState('');
   const first = useRef(true);
   const seq = useRef(0);
 
@@ -112,6 +146,82 @@ export function JobsExplorer({ initialParams, initialResult, facets }: { initial
     setParams({ ...EMPTY, category: keepCategory });
   }
 
+  function suggestedName(): string {
+    const parts: string[] = [];
+    if (params.q) parts.push(params.q);
+    if (params.location) parts.push(`in ${params.location}`);
+    if (params.workplace === 'REMOTE') parts.push('Remote');
+    else if (params.workplace === 'HYBRID') parts.push('Hybrid');
+    else if (params.workplace === 'ONSITE') parts.push('On-site');
+    if (parts.length > 0) return parts.join(' ').slice(0, 80);
+    const cat = CATEGORY_NAMES[params.category ?? ''];
+    if (cat) return cat;
+    if (params.country) {
+      const country = countries.find((c) => c.value === params.country);
+      if (country) return `${country.label} jobs`.slice(0, 80);
+    }
+    return 'All jobs';
+  }
+
+  function toggleSavePanel() {
+    if (!saveOpen) {
+      setSaveName(suggestedName());
+      setSaveError('');
+      setSaveNeedAuth(false);
+    }
+    setSaveMsg('');
+    setSaveOpen((v) => !v);
+  }
+
+  async function saveSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const name = saveName.trim();
+    if (!name) {
+      setSaveError('Enter a name for this search.');
+      return;
+    }
+    setSaving(true);
+    setSaveError('');
+    setSaveNeedAuth(false);
+    try {
+      const res = await fetch('/api/saved-searches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          params: {
+            q: params.q ?? '',
+            location: params.location ?? '',
+            workplace: params.workplace ?? '',
+            employmentTypes: params.employmentTypes ?? [],
+            experienceLevels: params.experienceLevels ?? [],
+            education: params.education ?? [],
+            industries: params.industries ?? [],
+            source: params.source ?? '',
+            country: params.country ?? '',
+            currency: params.currency ?? '',
+            minSalaryAnnual: params.minSalaryAnnual ?? null,
+            postedDays: params.postedDays ?? null,
+            sort: params.sort ?? 'recent',
+            category: params.category ?? '',
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        setSaveNeedAuth(true);
+        throw new Error('Sign in to save searches.');
+      }
+      if (!res.ok) throw new Error(data?.error || 'Could not save this search.');
+      setSaveOpen(false);
+      setSaveMsg(`Saved “${data.search?.name ?? name}”. New jobs that match it will trigger an alert.`);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not save this search.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const activeCount = useMemo(() => {
     let n = 0;
     if (params.q) n++;
@@ -121,6 +231,8 @@ export function JobsExplorer({ initialParams, initialResult, facets }: { initial
     if (params.experienceLevels?.length) n++;
     if (params.industries?.length) n++;
     if (params.source) n++;
+    if (params.country) n++;
+    if (params.currency) n++;
     if (params.minSalaryAnnual) n++;
     if (params.postedDays) n++;
     if (params.category) n++;
@@ -185,6 +297,24 @@ export function JobsExplorer({ initialParams, initialResult, facets }: { initial
           </div>
         </div>
       )}
+      <div>
+        <label htmlFor="filter-country" className="label">Country</label>
+        <select id="filter-country" className="select" value={params.country ?? ''} onChange={(e) => patch({ country: e.target.value })} aria-describedby="filter-country-hint">
+          <option value="">Any country</option>
+          {countries.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </select>
+        <p id="filter-country-hint" className="hint">Matches the location text in each listing.</p>
+      </div>
+      {facets.currencies && facets.currencies.length > 0 && (
+        <div>
+          <label htmlFor="filter-currency" className="label">Pay currency</label>
+          <select id="filter-currency" className="select" value={params.currency ?? ''} onChange={(e) => patch({ currency: e.target.value })}>
+            <option value="">Any currency</option>
+            {facets.currencies.map((c) => <option key={c.value} value={c.value}>{c.value} ({c.count})</option>)}
+          </select>
+          <p className="hint">Only jobs that list pay in this currency.</p>
+        </div>
+      )}
       {facets.sources.length > 0 && (
         <div>
           <label htmlFor="filter-source" className="label">Source</label>
@@ -233,6 +363,46 @@ export function JobsExplorer({ initialParams, initialResult, facets }: { initial
           {showFilters && <div className="mt-4 border-t border-line pt-4 lg:hidden">{filters}</div>}
         </form>
 
+        {saveOpen && (
+          <form onSubmit={saveSearch} id="save-search-panel" className="card mb-5 p-4">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><Bookmark size={16} /></span>
+              <div className="min-w-0 flex-1">
+                <label htmlFor="save-search-name" className="label text-sm">Search name</label>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    id="save-search-name"
+                    className="input min-w-0 flex-1 py-2 text-sm"
+                    value={saveName}
+                    onChange={(e) => setSaveName(e.target.value)}
+                    maxLength={80}
+                    placeholder="e.g. Remote customer support jobs"
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={saving || !saveName.trim()}>
+                    {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save search
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSaveOpen(false)}><X size={14} /> Cancel</button>
+                </div>
+                <p className="hint">Saves your current filters. JOBVANTA alerts you when new listings match them. You can turn alerts off any time in Saved Searches.</p>
+                {saveError && (
+                  <Alert tone="error" className="mt-3">
+                    {saveError}{' '}
+                    {saveNeedAuth && <Link href="/login?next=/jobs" className="font-bold underline">Sign in</Link>}
+                  </Alert>
+                )}
+              </div>
+            </div>
+          </form>
+        )}
+        {saveMsg && (
+          <div aria-live="polite">
+            <Alert tone="success" className="mb-4">
+              {saveMsg}{' '}
+              <Link href="/searches" className="font-bold underline">View saved searches</Link>
+            </Alert>
+          </div>
+        )}
+
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-ink" aria-live="polite">
@@ -242,7 +412,11 @@ export function JobsExplorer({ initialParams, initialResult, facets }: { initial
               {result.profileUsed ? 'Match scores are estimated from your profile.' : 'Add your resume to unlock personalized match scores.'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={toggleSavePanel} className="btn btn-secondary btn-sm" aria-expanded={saveOpen} aria-controls="save-search-panel">
+              <Bookmark size={14} /> Save this search
+            </button>
+            <Link href="/searches" className="text-xs font-bold text-brand hover:underline">Saved searches</Link>
             {loading && <Loader2 size={16} className="animate-spin text-brand" />}
             <label htmlFor="jobs-sort" className="text-xs font-semibold text-muted">Sort</label>
             <select id="jobs-sort" className="select w-auto py-2 text-xs" value={params.sort ?? 'recent'} onChange={(e) => patch({ sort: e.target.value as JobSearchParams['sort'] })}>

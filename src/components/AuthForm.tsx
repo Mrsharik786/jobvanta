@@ -97,7 +97,11 @@ export function AuthForm({ mode, initialRole = 'USER', nextPath }: { mode: 'logi
         <div>
           <div className="flex items-center justify-between">
             <label htmlFor="password" className="label">Password</label>
-            {!isRegister && <span className="mb-1.5 text-xs text-muted">At least 8 characters when registering</span>}
+            {isRegister ? (
+              <span className="mb-1.5 text-xs text-muted">At least 8 characters when registering</span>
+            ) : (
+              <Link href="/forgot-password" className="mb-1.5 text-xs font-semibold text-brand hover:underline">Forgot password?</Link>
+            )}
           </div>
           <div className="relative">
             <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} className="input pr-11" placeholder={isRegister ? 'At least 8 characters, with a number' : 'Your password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={isRegister ? 8 : 1} maxLength={128} />
@@ -126,6 +130,11 @@ export function AuthForm({ mode, initialRole = 'USER', nextPath }: { mode: 'logi
           {busy ? (isRegister ? 'Creating account…' : 'Signing in…') : isRegister ? (role === 'EMPLOYER' ? 'Create employer account' : 'Create free account') : 'Sign in'}
           {!busy && <ArrowRight size={16} />}
         </button>
+        {isRegister && (
+          <p className="text-center text-xs leading-relaxed text-muted">
+            We email you a link to verify your address. You can use JOBVANTA right away, and resend the link from the banner in the app.
+          </p>
+        )}
       </form>
 
       <p className="mt-6 text-center text-sm text-muted">

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { discoveryRuns, jobs, platformSettings, type JobRow } from '@/db/schema';
 import { invalidateSearchCache } from '@/lib/cache';
-import { notifyJobClosed, notifySavedJobUpdated, notifyUsersAboutNewJobs } from '@/lib/notifications';
+import { notifyJobClosed, notifySavedJobUpdated, notifySavedSearchMatches, notifyUsersAboutNewJobs } from '@/lib/notifications';
 import { JOB_ADAPTERS, getAdapter } from './adapters';
 import { isValidHttpUrl } from './normalize';
 import type { NormalizedJob } from '@/lib/types';
@@ -49,7 +49,9 @@ async function upsertJobs(source: string, incoming: NormalizedJob[], runStartedA
   const sourceIdsForFingerprintCheck = new Set<string>();
   for (const row of existingAll) {
     if (row.source === source) sameSource.set(row.sourceId, row);
-    if (row.status !== 'REMOVED') fingerprints.set(row.fingerprint, row);
+    // Only live listings block a duplicate. If the first copy closes, another
+    // source that still lists the same role can insert it again.
+    if (row.status === 'ACTIVE' || row.status === 'PENDING') fingerprints.set(row.fingerprint, row);
   }
 
   const insertedIds: string[] = [];
@@ -318,6 +320,11 @@ async function executeDiscovery(sourceFilter: string, trigger: string): Promise<
       await notifyUsersAboutNewJobs(allNewJobIds);
     } catch (error) {
       console.error('New-job notifications failed', error);
+    }
+    try {
+      await notifySavedSearchMatches(allNewJobIds);
+    } catch (error) {
+      console.error('Saved-search notifications failed', error);
     }
   }
 

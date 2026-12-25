@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { and, eq } from 'drizzle-orm';
 import {
-  ArrowLeft, BadgeCheck, Briefcase, Building2, CalendarDays, CheckCircle2, Clock, ExternalLink, GraduationCap, MapPin, ShieldAlert, Sparkles, Wallet, XCircle,
+  ArrowLeft, BadgeCheck, Briefcase, Building2, CalendarDays, CheckCircle2, Clock, ExternalLink, GraduationCap, Lightbulb, MapPin, ShieldAlert, Sparkles, Wallet, XCircle,
 } from 'lucide-react';
 import { getDb } from '@/db';
 import { applications, resumes } from '@/db/schema';
@@ -224,6 +224,21 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       {match.missingRequirements.map((r, i) => <p key={`u${i}`} className="flex gap-1.5 text-muted"><XCircle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span>{r}</span></p>)}
                     </div>
                   </details>
+                )}
+
+                {match.improvementTips && match.improvementTips.length > 0 && (
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+                    <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink"><Lightbulb size={14} className="text-amber-500" /> How to improve this score</p>
+                    <ul className="space-y-1.5">
+                      {match.improvementTips.map((tip, i) => (
+                        <li key={i} className="flex gap-2 text-xs leading-relaxed text-ink/85">
+                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-500" />
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-[11px] leading-relaxed text-muted">These tips do not change the score by themselves. The score updates when your profile changes, and it is still an estimate.</p>
+                  </div>
                 )}
 
                 <p className="mt-4 text-[11px] leading-relaxed text-muted">Missing information lowers your score rather than being guessed. Update your profile to keep matches accurate.</p>

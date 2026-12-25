@@ -39,7 +39,7 @@ async function main() {
   console.log('PARSED', JSON.stringify({ name: parsed.name, email: parsed.email, phone: parsed.phone, location: parsed.location, years: parsed.yearsExperience, edu: parsed.education, exp: parsed.experience.map(e => ({t:e.title,c:e.company,s:e.startDate,e:e.endDate,d:(e.description||'').slice(0,60)})), skills: parsed.skills, certs: parsed.certifications, langs: parsed.languages, paths: parsed.careerPaths.map(p => `${p.title}:${p.fit}`), ats: parsed.atsScore }, null, 2));
   const profile = buildProfileFromResume(parsed, { ...EMPTY_PROFILE, location: 'Austin, TX', workPreference: 'ANY' });
   profile.openToWork = true;
-  const user: PublicUser = { id: '00000000-0000-4000-8000-000000000000', email: 'alex@example.com', name: parsed.name || 'Alex Morgan', role: 'USER', plan: 'FREE', headline: '', location: 'Austin, TX', phone: '', avatarUrl: null, profile, settings: { notifications: normalizeSettings({}).notifications }, onboarded: true, createdAt: new Date().toISOString() };
+  const user: PublicUser = { id: '00000000-0000-4000-8000-000000000000', email: 'alex@example.com', name: parsed.name || 'Alex Morgan', role: 'USER', plan: 'FREE', headline: '', location: 'Austin, TX', phone: '', avatarUrl: null, profile, settings: { notifications: normalizeSettings({}).notifications }, onboarded: true, emailVerified: true, createdAt: new Date().toISOString() };
   const facets = await getJobFacets();
   console.log('FACETS', facets.totalActive, facets.sources, facets.industries.slice(0, 8));
   const res = await searchJobs({ sort: 'match', limit: 5 }, user);

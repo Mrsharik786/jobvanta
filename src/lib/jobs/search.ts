@@ -41,6 +41,10 @@ export interface JobSearchParams {
   education?: string[];
   industries?: string[];
   source?: string;
+  /** Country code from COUNTRY_OPTIONS. Matches the listing location text (estimated, not a stored field). */
+  country?: string;
+  /** ISO currency code of the listed pay, e.g. USD or EUR. */
+  currency?: string;
   minSalaryAnnual?: number | null;
   postedDays?: number | null;
   sort?: JobSort;
@@ -68,6 +72,38 @@ export interface JobFacets {
   totalActive: number;
   companies: number;
   countries: number;
+  currencies: Array<{ value: string; count: number }>;
+}
+
+/**
+ * Country filters match country names, regions, and common state/province codes
+ * in the listing location text. Listings rarely store a structured country, so
+ * treat these filters as a match on the location text, not verified geography.
+ */
+export const COUNTRY_OPTIONS: Array<{ value: string; label: string; pattern: string }> = [
+  // Patterns must work in both POSIX (PostgreSQL ~*) and JavaScript regex, so they use explicit boundaries instead of \b (\\y in Postgres).
+  { value: 'us', label: 'United States', pattern: '(united states|(^|[^a-z0-9])usa([^a-z0-9]|$)|(^|[^a-z0-9])u\\.s\\.|,\\s*(al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)([^a-z0-9]|$))' },
+  { value: 'ca', label: 'Canada', pattern: '(canada|,\\s*(on|qc|bc|ab|mb|sk|ns|nb|pe|yt|nt|nu)([^a-z0-9]|$))' },
+  { value: 'uk', label: 'United Kingdom', pattern: '(united kingdom|(^|[^a-z0-9])uk([^a-z0-9]|$)|england|scotland|wales|northern ireland)' },
+  { value: 'au', label: 'Australia', pattern: '(australia|,\\s*(nsw|vic|qld|wa|sa|tas|act|nt)([^a-z0-9]|$))' },
+  { value: 'de', label: 'Germany', pattern: '(germany|deutschland|berlin|munich|münchen|frankfurt|hamburg)' },
+  { value: 'fr', label: 'France', pattern: '(france|paris|lyon|marseille|toulouse)' },
+  { value: 'nl', label: 'Netherlands', pattern: '(netherlands|amsterdam|rotterdam|utrecht)' },
+  { value: 'in', label: 'India', pattern: '(india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|chennai|gurgaon|noida|kolkata)' },
+  { value: 'es', label: 'Spain', pattern: '(spain|españa|espana|madrid|barcelona|valencia)' },
+  { value: 'it', label: 'Italy', pattern: '(italy|italia|milan|rome|roma|turin)' },
+  { value: 'pl', label: 'Poland', pattern: '(poland|polska|warsaw|warszawa|krakow|kraków|wroclaw|wrocław)' },
+  { value: 'br', label: 'Brazil', pattern: '(brazil|brasil|são paulo|sao paulo|rio de janeiro)' },
+  { value: 'mx', label: 'Mexico', pattern: '(mexico|méxico|mexico city|guadalajara|monterrey)' },
+  { value: 'sg', label: 'Singapore', pattern: '(singapore)' },
+  { value: 'jp', label: 'Japan', pattern: '(japan|tokyo|osaka)' },
+  { value: 'ch', label: 'Switzerland', pattern: '(switzerland|zurich|zürich|geneva|basel)' },
+  { value: 'se', label: 'Sweden', pattern: '(sweden|stockholm|gothenburg)' },
+  { value: 'ie', label: 'Ireland', pattern: '(ireland|dublin|galway|cork)' },
+];
+
+export function countryLabel(value: string): string {
+  return COUNTRY_OPTIONS.find((c) => c.value === value)?.label ?? value;
 }
 
 const VALID_EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'FREELANCE', 'INTERNSHIP', 'APPRENTICESHIP', 'TEMPORARY', 'VOLUNTEER', 'OTHER'];
@@ -112,6 +148,8 @@ export function parseJobQuery(sp: URLSearchParams): JobSearchParams {
     education: cleanStringArray(sp.get('education'), VALID_EDUCATION),
     industries: cleanStringArray(sp.get('industry')),
     source: (sp.get('source') || '').trim(),
+    country: (sp.get('country') || '').trim().toLowerCase().slice(0, 12),
+    currency: (sp.get('currency') || '').trim().toUpperCase().slice(0, 3),
     minSalaryAnnual,
     postedDays: num('posted'),
     sort,
@@ -131,6 +169,8 @@ export function paramsToQueryString(params: JobSearchParams): string {
   if (params.education?.length) sp.set('education', params.education.join(','));
   if (params.industries?.length) sp.set('industry', params.industries.join(','));
   if (params.source) sp.set('source', params.source);
+  if (params.country) sp.set('country', params.country);
+  if (params.currency) sp.set('currency', params.currency);
   if (params.minSalaryAnnual) sp.set('minSalary', String(params.minSalaryAnnual));
   if (params.postedDays) sp.set('posted', String(params.postedDays));
   if (params.sort) sp.set('sort', params.sort);
@@ -144,7 +184,8 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&');
 }
 
-function buildWhere(params: JobSearchParams, profile?: UserProfile | null): SQL | undefined {
+/** Build the SQL filter for a job search. Also used by saved-search alerts. */
+export function buildWhere(params: JobSearchParams, profile?: UserProfile | null): SQL | undefined {
   const conds: SQL[] = [eq(jobs.status, 'ACTIVE'), eq(jobs.isActive, true)];
 
   const q = (params.q || '').trim();
@@ -155,6 +196,7 @@ function buildWhere(params: JobSearchParams, profile?: UserProfile | null): SQL 
       .map((t) => t.replace(/[^a-z0-9+#.\-]/g, ''))
       .filter((t) => t.length >= 2)
       .slice(0, 8);
+    const tokenConds: SQL[] = [];
     for (const token of tokens) {
       const like = `%${escapeLike(token)}%`;
       const tokenCond = or(
@@ -166,8 +208,14 @@ function buildWhere(params: JobSearchParams, profile?: UserProfile | null): SQL 
         sql`${jobs.skillsRequired}::text ilike ${like}`,
         sql`${jobs.tags}::text ilike ${like}`,
       );
-      if (tokenCond) conds.push(tokenCond);
+      if (tokenCond) tokenConds.push(tokenCond);
     }
+    // Indexed full-text search (GIN on jobs.search_vector) handles stemming and
+    // multi-word relevance; substring ILIKE keeps partial words working.
+    if (q.length >= 2) {
+      tokenConds.push(sql`"jobs"."search_vector" @@ websearch_to_tsquery('english', ${q})`);
+    }
+    if (tokenConds.length > 0) conds.push(or(...tokenConds)!);
   }
 
   let location = (params.location || '').trim();
@@ -239,6 +287,11 @@ function buildWhere(params: JobSearchParams, profile?: UserProfile | null): SQL 
 
   if (params.industries?.length) conds.push(inArray(jobs.industry, params.industries));
   if (params.source) conds.push(eq(jobs.source, params.source));
+  if (params.country) {
+    const country = COUNTRY_OPTIONS.find((c) => c.value === params.country?.toLowerCase());
+    if (country) conds.push(sql`${jobs.location} ~* ${country.pattern}`);
+  }
+  if (params.currency) conds.push(eq(jobs.salaryCurrency, params.currency.toUpperCase()));
 
   if (params.category === 'remote' && wp !== 'REMOTE') {
     conds.push(or(eq(jobs.isRemote, true), eq(jobs.workplaceType, 'REMOTE'))!);
@@ -383,13 +436,14 @@ export async function getJobFacets(): Promise<JobFacets> {
   if (cached) return cached;
   const db = await getDb();
   const active = and(eq(jobs.status, 'ACTIVE'), eq(jobs.isActive, true));
-  const [sources, industries, types, totals, comps, locs] = await Promise.all([
+  const [sources, industries, types, totals, comps, locs, currencies] = await Promise.all([
     db.select({ value: jobs.source, count: sql<number>`count(*)::int` }).from(jobs).where(active).groupBy(jobs.source).orderBy(desc(sql`count(*)`)),
     db.select({ value: jobs.industry, count: sql<number>`count(*)::int` }).from(jobs).where(active).groupBy(jobs.industry).orderBy(desc(sql`count(*)`)).limit(20),
     db.select({ value: jobs.employmentType, count: sql<number>`count(*)::int` }).from(jobs).where(active).groupBy(jobs.employmentType).orderBy(desc(sql`count(*)`)),
     db.select({ count: sql<number>`count(*)::int` }).from(jobs).where(active),
     db.select({ count: sql<number>`count(distinct ${jobs.companyName})::int` }).from(jobs).where(active),
     db.select({ count: sql<number>`count(distinct ${jobs.location})::int` }).from(jobs).where(active),
+    db.select({ value: jobs.salaryCurrency, count: sql<number>`count(*)::int` }).from(jobs).where(active).groupBy(jobs.salaryCurrency).orderBy(desc(sql`count(*)`)).limit(20),
   ]);
   const facets: JobFacets = {
     sources: sources.filter((s) => s.value),
@@ -398,6 +452,7 @@ export async function getJobFacets(): Promise<JobFacets> {
     totalActive: totals[0]?.count ?? 0,
     companies: comps[0]?.count ?? 0,
     countries: locs[0]?.count ?? 0,
+    currencies: currencies.filter((c): c is { value: string; count: number } => Boolean(c.value)),
   };
   await cacheSet('facets:active', facets, 300);
   return facets;

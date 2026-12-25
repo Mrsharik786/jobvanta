@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowUpRight, BadgeCheck, CheckCircle2, ChevronRight, Download, FileText, Loader2, Plus, Save, Sparkles, Star, Trash2, Upload, Wand2, X,
+  ArrowUpRight, Award, BarChart3, BadgeCheck, CheckCircle2, ChevronRight, Download, FileText, Loader2, Plus, Save, Sparkles, Star, Trash2, Upload, Wand2, X,
 } from 'lucide-react';
 import type { EducationEntry, ExperienceEntry, ParsedResume } from '@/lib/types';
 import { EDUCATION_LABELS, cn, formatDate, parseCommaList } from '@/lib/utils';
@@ -71,6 +71,7 @@ export function ResumeManager({ initialResumes, welcome = false }: { initialResu
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [compare, setCompare] = useState(false);
 
   const selected = resumes.find((r) => r.id === selectedId) ?? null;
 
@@ -210,6 +211,19 @@ export function ResumeManager({ initialResumes, welcome = false }: { initialResu
   const atsScore = selected?.atsScore ?? 0;
 
   return (
+    <div className="space-y-6">
+      {compare && resumes.length >= 2 && (
+        <ResumeComparePanel
+          resumes={resumes}
+          saving={saving}
+          onClose={() => setCompare(false)}
+          onPromote={(id) => promotePrimary(id)}
+          onOpen={(r) => {
+            pick(r);
+            setCompare(false);
+          }}
+        />
+      )}
     <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
       {/* Left: upload + list */}
       <div className="space-y-5">
@@ -246,9 +260,22 @@ export function ResumeManager({ initialResumes, welcome = false }: { initialResu
         </form>
 
         <div className="card p-4">
-          <div className="mb-3 flex items-center justify-between px-1">
+          <div className="mb-3 flex items-center justify-between gap-2 px-1">
             <h2 className="font-display text-sm font-bold text-ink">Your resumes</h2>
-            <span className="text-[11px] text-muted">{resumes.length} saved</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-muted">{resumes.length} saved</span>
+              {resumes.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => setCompare((v) => !v)}
+                  aria-pressed={compare}
+                  aria-controls="resume-compare"
+                  className={cn('btn btn-sm', compare ? 'btn-primary' : 'btn-secondary')}
+                >
+                  <BarChart3 size={13} /> {compare ? 'Hide compare' : 'Compare'}
+                </button>
+              )}
+            </div>
           </div>
           {resumes.length === 0 ? (
             <p className="px-2 py-5 text-center text-xs leading-relaxed text-muted">No resumes yet. Upload one above or use the guided builder to create your first.</p>
@@ -445,5 +472,171 @@ export function ResumeManager({ initialResumes, welcome = false }: { initialResu
         )}
       </div>
     </div>
+    </div>
+  );
+}
+
+function resumeCompareStats(r: ResumeJson) {
+  const p = (r.parsedData ?? {}) as Partial<ParsedResume>;
+  const skills = Array.isArray(p.skills) ? p.skills : [];
+  const technical = Array.isArray(p.technicalSkills) ? p.technicalSkills : [];
+  const professional = Array.isArray(p.professionalSkills) ? p.professionalSkills : [];
+  const transferable = Array.isArray(p.transferableSkills) ? p.transferableSkills : [];
+  const totalSkills = new Set([...skills, ...technical, ...professional, ...transferable].map((s) => String(s).toLowerCase().trim()).filter(Boolean)).size;
+  return {
+    totalSkills,
+    technical: technical.length,
+    professional: professional.length,
+    transferable: transferable.length,
+    experience: Array.isArray(p.experience) ? p.experience.length : 0,
+    education: Array.isArray(p.education) ? p.education.length : 0,
+    certifications: Array.isArray(p.certifications) ? p.certifications.length : 0,
+    languages: Array.isArray(p.languages) ? p.languages.length : 0,
+    years: typeof p.yearsExperience === 'number' && Number.isFinite(p.yearsExperience) ? p.yearsExperience : 0,
+    educationLevel: p.highestEducation ?? 'UNKNOWN',
+  };
+}
+
+function ResumeComparePanel({
+  resumes,
+  saving,
+  onClose,
+  onPromote,
+  onOpen,
+}: {
+  resumes: ResumeJson[];
+  saving: boolean;
+  onClose: () => void;
+  onPromote: (id: string) => void;
+  onOpen: (r: ResumeJson) => void;
+}) {
+  const ordered = [...resumes].sort((a, b) => {
+    if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+    if (b.atsScore !== a.atsScore) return b.atsScore - a.atsScore;
+    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  });
+  const maxAts = Math.max(0, ...resumes.map((r) => r.atsScore));
+  const stats = new Map(ordered.map((r) => [r.id, resumeCompareStats(r)]));
+
+  const rows: Array<{ label: string; render: (r: ResumeJson) => ReactNode }> = [
+    {
+      label: 'ATS score',
+      render: (r) => {
+        const tone = r.atsScore >= 80 ? 'bg-emerald-500' : r.atsScore >= 60 ? 'bg-blue-500' : r.atsScore >= 40 ? 'bg-amber-500' : 'bg-slate-400';
+        return (
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-soft">
+              <div className={cn('h-full rounded-full', tone)} style={{ width: `${Math.max(2, Math.min(100, r.atsScore))}%` }} />
+            </div>
+            <span className="font-display text-base font-extrabold tabular-nums text-ink">{r.atsScore}</span>
+            <span className="text-[11px] text-muted">/ 100</span>
+          </div>
+        );
+      },
+    },
+    {
+      label: 'Source',
+      render: (r) => (
+        <span>
+          {r.source === 'BUILDER' ? 'Built on JOBVANTA' : 'Uploaded file'}
+          <span className="mt-0.5 block max-w-[180px] truncate text-[11px] text-muted" title={r.filename}>{r.filename}</span>
+        </span>
+      ),
+    },
+    { label: 'Years of experience', render: (r) => `${stats.get(r.id)?.years ?? 0} yr${(stats.get(r.id)?.years ?? 0) === 1 ? '' : 's'}` },
+    { label: 'Highest education', render: (r) => EDUCATION_LABELS[stats.get(r.id)?.educationLevel ?? 'UNKNOWN'] ?? 'Not stated' },
+    { label: 'Total skills', render: (r) => stats.get(r.id)?.totalSkills ?? 0 },
+    { label: 'Technical skills', render: (r) => stats.get(r.id)?.technical ?? 0 },
+    { label: 'Professional skills', render: (r) => stats.get(r.id)?.professional ?? 0 },
+    { label: 'Transferable skills', render: (r) => stats.get(r.id)?.transferable ?? 0 },
+    { label: 'Experience entries', render: (r) => stats.get(r.id)?.experience ?? 0 },
+    { label: 'Education entries', render: (r) => stats.get(r.id)?.education ?? 0 },
+    { label: 'Certifications', render: (r) => stats.get(r.id)?.certifications ?? 0 },
+    { label: 'Languages', render: (r) => stats.get(r.id)?.languages ?? 0 },
+    {
+      label: 'Powers your profile',
+      render: (r) =>
+        r.isPrimary ? (
+          <span className="font-semibold text-emerald-700 dark:text-emerald-300">Yes — primary resume</span>
+        ) : (
+          <span className="text-muted">No — save updates stay on this resume</span>
+        ),
+    },
+    { label: 'Created', render: (r) => formatDate(r.createdAt) },
+    { label: 'Updated', render: (r) => formatDate(r.updatedAt) },
+    {
+      label: 'Actions',
+      render: (r) => (
+        <div className="flex flex-col items-start gap-1.5">
+          {!r.isPrimary && (
+            <button type="button" onClick={() => onPromote(r.id)} disabled={saving} className="btn btn-secondary btn-sm whitespace-nowrap">
+              <Star size={12} /> Make primary
+            </button>
+          )}
+          <button type="button" onClick={() => onOpen(r)} className="btn btn-ghost btn-sm whitespace-nowrap">
+            Open <ChevronRight size={12} />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <section id="resume-compare" className="card p-5 sm:p-6" aria-label="Resume comparison">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><BarChart3 size={16} /></span>
+            <h2 className="font-display text-base font-bold text-ink sm:text-lg">Compare resumes</h2>
+          </div>
+          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
+            Side-by-side view of every resume you keep. ATS scores are guidance estimated from resume content, not hiring predictions. Tailor a version for each role type, then choose the resume that best matches the job description when you apply.
+          </p>
+        </div>
+        <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-soft" aria-label="Close resume comparison">
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-line bg-soft/40">
+              <th scope="col" className="sticky left-0 z-10 min-w-[140px] bg-card px-3 py-3 text-left align-bottom text-[11px] font-bold uppercase tracking-wide text-muted sm:bg-soft">
+                Resume
+              </th>
+              {ordered.map((r) => (
+                <th key={r.id} scope="col" className="min-w-[190px] px-3 py-3 text-left align-bottom">
+                  <p className="line-clamp-2 font-display text-sm font-bold text-ink" title={r.name}>{r.name}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {r.isPrimary && (
+                      <span className="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><Star size={10} fill="currentColor" /> Primary</span>
+                    )}
+                    {r.atsScore === maxAts && maxAts > 0 && (
+                      <span className="badge bg-brand-soft text-brand"><Award size={10} /> Highest ATS</span>
+                    )}
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label} className="border-b border-line/70 last:border-0">
+                <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-card px-3 py-2.5 text-left text-xs font-semibold text-muted">
+                  {row.label}
+                </th>
+                {ordered.map((r) => (
+                  <td key={r.id} className="px-3 py-2.5 align-top text-xs text-ink">{row.render(r)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-[11px] leading-relaxed text-muted">
+        Ties for the highest ATS score are all marked. Keep in mind that your <strong className="font-semibold text-ink">primary</strong> resume controls your profile and match scores — edits to other resumes are saved but do not change your profile until you make that resume primary.
+      </p>
+    </section>
   );
 }

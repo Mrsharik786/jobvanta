@@ -115,6 +115,7 @@ export interface ParsedResume {
 export interface NotificationSettings {
   frequency: 'INSTANT' | 'DAILY' | 'WEEKLY';
   newMatches: boolean;
+  savedSearches: boolean;
   jobUpdates: boolean;
   deadlines: boolean;
   interviews: boolean;
@@ -133,6 +134,7 @@ export interface UserSettings {
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   frequency: 'INSTANT',
   newMatches: true,
+  savedSearches: true,
   jobUpdates: true,
   deadlines: true,
   interviews: true,
@@ -214,6 +216,7 @@ export interface PublicUser {
   settings: UserSettings;
   onboarded: boolean;
   suspended?: boolean;
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -281,6 +284,8 @@ export interface JobMatch {
   missingRequirements: string[];
   reasons: string[];
   missingPreferred: string[];
+  /** Concrete things the candidate can add or change to improve this score. */
+  improvementTips?: string[];
 }
 
 export interface JobWithMatch extends JobRecord {

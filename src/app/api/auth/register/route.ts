@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { errorResponse, getClientIp, jsonOk, parseJson, verifySameOrigin } from '@/lib/api';
 import { createSession, registerUser } from '@/lib/auth';
+import { sendVerificationEmail } from '@/lib/auth-tokens';
 import { logAudit } from '@/lib/audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { registerSchema } from '@/lib/schemas';
@@ -23,6 +24,13 @@ export async function POST(req: NextRequest) {
       companyName: data.companyName,
     });
     await createSession(user.id, req.headers.get('user-agent'));
+    try {
+      const verification = await sendVerificationEmail({ id: user.id, email: user.email, name: user.name });
+      await logAudit({ actorId: user.id, actorEmail: user.email, action: 'auth.verification_sent', targetType: 'user', targetId: user.id, details: { sent: verification.sent }, ip });
+    } catch (error) {
+      // A mail problem must never block account creation.
+      console.error('Verification email failed', error);
+    }
     await logAudit({ actorId: user.id, actorEmail: user.email, action: 'auth.register', targetType: 'user', targetId: user.id, details: { role: user.role }, ip });
     return jsonOk({ user }, { status: 201 });
   } catch (error) {

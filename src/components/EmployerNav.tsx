@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BriefcaseBusiness, Building2, LayoutDashboard, Plus, Search, Users } from 'lucide-react';
+import { BriefcaseBusiness, Building2, LayoutDashboard, Plus, Search, UserRound, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const TABS = [
@@ -10,6 +10,7 @@ const TABS = [
   { href: '/employer/jobs', label: 'Job Listings', icon: BriefcaseBusiness },
   { href: '/employer/applications', label: 'Applicants', icon: Users },
   { href: '/employer/candidates', label: 'Candidate Search', icon: Search },
+  { href: '/employer/team', label: 'Team', icon: UserRound },
   { href: '/employer/company', label: 'Company Profile', icon: Building2 },
 ];
 

@@ -4,6 +4,12 @@ import { greenhouseAdapter } from './greenhouse';
 import { ashbyAdapter } from './ashby';
 import { leverAdapter } from './lever';
 import { adzunaAdapter, usajobsAdapter } from './optional';
+import { workdayAdapter } from './workday';
+import { smartRecruitersAdapter } from './smartrecruiters';
+import { workableAdapter } from './workable';
+import { recruiteeAdapter } from './recruitee';
+import { personioAdapter } from './personio';
+import { teamtailorAdapter } from './teamtailor';
 
 /**
  * Adapter registry. Add a new source by implementing JobSourceAdapter and
@@ -15,6 +21,12 @@ export const JOB_ADAPTERS: JobSourceAdapter[] = [
   greenhouseAdapter,
   ashbyAdapter,
   leverAdapter,
+  workdayAdapter,
+  smartRecruitersAdapter,
+  workableAdapter,
+  recruiteeAdapter,
+  personioAdapter,
+  teamtailorAdapter,
   arbeitnowAdapter,
   adzunaAdapter,
   usajobsAdapter,

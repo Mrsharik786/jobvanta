@@ -2,27 +2,36 @@
 
 JOBVANTA is a full-stack job discovery, matching, application tracking, employer hiring, and career assistant platform. It is built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Drizzle ORM, and PostgreSQL (with embedded PGlite for local development).
 
-Every listing is real: jobs come from official company career APIs (Greenhouse, Ashby, Lever), public job feeds (Arbeitnow), optional licensed APIs (Adzuna, USAJOBS), or employers who post directly on JOBVANTA. Match scores are labeled estimates calculated from the candidate's own profile, with a visible breakdown. JOBVANTA never scrapes LinkedIn or Indeed, never invents jobs, and never claims to submit an application to an external site.
+Every listing is real: jobs come from official company career APIs (Greenhouse, Ashby, Lever, Workday, SmartRecruiters, Workable, Recruitee, Personio, Teamtailor), public job feeds (Arbeitnow), optional licensed APIs (Adzuna, USAJOBS), or employers who post directly on JOBVANTA. Match scores are labeled estimates calculated from the candidate's own profile, with a visible breakdown. JOBVANTA never scrapes LinkedIn or Indeed, never invents jobs, and never claims to submit an application to an external site.
 
 ## Features
 
 **For job seekers**
 - Email/password accounts with secure sessions, role-based access, rate limits, and same-origin protection.
+- Email verification and password reset with single-use, hashed links. Links are delivered by Resend when configured; local development shows the link instead of sending mail (never in production).
 - Resume upload (PDF, DOCX, TXT, up to 8 MB) with text extraction and structured parsing: skills, experience, education, certifications, languages, career paths, and ATS suggestions. Files are stored privately and served only to their owner.
 - Guided resume builder for candidates without a resume, plus a structured resume editor that updates the profile when the primary resume changes.
+- Multiple resumes with a side-by-side comparison of ATS score, skills, experience, education, certifications, and languages.
 - Home feed with categories: Best Matches, Recent Jobs, Near Me, Remote, Entry-Level, No Experience Required, Internships, Apprenticeships, High-Paying, Matching My Skills, and Jobs I May Qualify For.
-- Advanced job search with keyword, location, workplace type, employment type, experience level, industry, source, salary threshold, date posted, and sorting, with pagination.
-- Transparent match scoring across required/preferred skills, experience, education, certifications, location, salary, title alignment, and stated preferences. Missing information lowers the score instead of being guessed.
+- Advanced job search with keyword, location, country (estimated from the listing location text), pay currency, workplace type, employment type, experience level, industry, source, salary threshold, date posted, and sorting, with pagination. Keyword search uses PostgreSQL full-text search with a GIN index plus substring matching for partial words.
+- Saved searches with optional alerts: when discovery inserts a new job that matches a saved search, the user gets an in-app notification (and email or push if configured).
+- Transparent match scoring across required/preferred skills, experience, education, certifications, location, salary, title alignment, and stated preferences. Missing information lowers the score instead of being guessed. The job page shows the reasons and concrete tips to improve the score.
+- Skill plan: compares the user's skills with skills listed in active jobs for their target role, ranks gaps by demand, and links to free learning resources for common skills.
+- Pay insights: real pay statistics (medians, quartiles, by seniority, top employers and locations) from active listings that state pay, converted to yearly USD with fixed exchange rates, with sample sizes shown.
 - AI application tools on every job: cover letter, tailored resume, interview prep, and recruiter message. Works with a configured AI provider, or with the built-in deterministic analysis engine when no key is set.
 - AI Career Assistant with persisted conversation history that searches real jobs in the database for salary, remote, location, internships, entry-level, skills-gap, no-degree, and interview-prep questions.
-- Application tracker with nine stages (Saved through Hired), interview dates, follow-up reminders, recruiter details, notes, cover letters, tailored resumes, resume selection, and an external-vs-JOBVANTA source note.
+- Application tracker with eight stages (Saved through Hired), interview dates, follow-up reminders, recruiter details, notes, cover letters, tailored resumes, resume selection, and an external-vs-JOBVANTA source note.
+- Tracker insights: submitted count, response rate, interview rate, offer rate, stage funnel, and breakdown by source.
+- Interview scheduling: employers propose time slots; candidates accept or decline in the tracker. Accepting moves the application to Interview Scheduled and sets the interview time. Confirmed interviews can be downloaded as a calendar (.ics) file.
 - Saving a job or marking an external application as applied updates the tracker. JOBVANTA-hosted jobs accept real in-app applications that include a chosen resume, cover letter, and profile details.
 - Settings for profile, job preferences, notification frequency/types, discoverability consent, browser push, and data export/account deletion.
 
 **For employers**
 - Employer accounts with a company profile, logo upload, and manual admin verification request.
+- Team accounts: a company owner can add other employer accounts as recruiters. Recruiters share the company's jobs, applicants, shortlists, scorecards, candidate search, and messages. Only the owner manages the team.
+- Shortlists, private team scorecards (1–5 stars, recommendation, strengths, concerns), and a side-by-side comparison of up to four applicants.
 - Job listing CRUD with structured pay, workplace, experience, education, skills, requirements, benefits, industry, and closing date. Active listings appear immediately in job search.
-- Applicant pipeline with candidate profile, resume summary, cover letter, private notes, stage changes that notify candidates, and direct JOBVANTA messages.
+- Applicant pipeline with candidate profile, resume summary, cover letter, private notes, stage changes that notify candidates, direct JOBVANTA messages, and interview time proposals.
 - Candidate search limited strictly to users who opted in (`searchable` + `openToWork`). Contact details and resume files are never exposed in candidate search.
 - Messages and status updates are delivered through in-app notifications; optional email and browser push deliver them when configured.
 
@@ -34,6 +43,8 @@ Every listing is real: jobs come from official company career APIs (Greenhouse, 
 - Discovery control: view adapter readiness, run all or one source, enable/disable sources, inspect recent runs.
 - Integration status for AI, Baseten, Resend email, Web Push, Upstash cache, database, and cron — secrets are only read from environment variables and never shown.
 - AI usage analytics, platform settings (JSON key/value), system health, and searchable audit log.
+- CSV export of the newest 5,000 rows for the audit log, discovery runs, and AI usage.
+- Per-plan daily limits on external AI calls (defaults: Free 25, Pro 150, Admin unlimited). Limits apply only when an external AI provider is configured; the built-in engine is never capped.
 
 ## Getting started
 
@@ -56,6 +67,7 @@ Useful scripts:
 | `npm run dev` | Start the development server on `0.0.0.0:3000`. |
 | `npm run build` / `npm start` | Production build and server. |
 | `npm run typecheck` | TypeScript check. |
+| `npm test` | Unit tests (matching, parsing, salary extraction, schemas, helpers). |
 | `npm run db:generate` | Generate Drizzle migrations after schema changes. |
 | `npm run db:seed` | Create/update the admin account from `ADMIN_EMAIL` / `ADMIN_PASSWORD`. |
 | `npm run discover` | Run job discovery once. |
@@ -67,8 +79,8 @@ All keys are documented in `.env.example`.
 
 - **Core:** `DATABASE_URL` (optional locally), `AUTH_SECRET`, `APP_URL`, `CRON_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_EMAILS`.
 - **AI (optional):** `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_PROVIDER`, or Baseten (`BASETEN_API_KEY`, `BASETEN_MODEL_ID`, `BASETEN_API_URL`). Without these, built-in analysis runs everything.
-- **Discovery:** `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS`, `ARBEITNOW_PAGES`, `MAX_JOBS_PER_SOURCE`, `DISCOVERY_PER_PAGE`. Optional licensed feeds: `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `ADZUNA_COUNTRY`, `USAJOBS_API_KEY`, `USAJOBS_EMAIL`. Remotive is intentionally not included because of its terms of use.
-- **Email (optional):** `RESEND_API_KEY`, `EMAIL_FROM`.
+- **Discovery:** `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS`, `ARBEITNOW_PAGES`, `WORKDAY_BOARDS` (`tenant|site|wdN`), `SMARTRECRUITERS_COMPANIES`, `WORKABLE_ACCOUNTS`, `RECRUITEE_COMPANIES`, `RECRUITEE_API_TOKEN`, `PERSONIO_COMPANIES`, `TEAMTAILOR_COMPANIES`, `MAX_JOBS_PER_SOURCE`, `DISCOVERY_PER_PAGE`. Optional licensed feeds: `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `ADZUNA_COUNTRY`, `USAJOBS_API_KEY`, `USAJOBS_EMAIL`. Remotive is intentionally not included because of its terms of use. The six new career-site adapters come with a small set of verified public boards as defaults; set a variable to an empty value to skip that source.
+- **Email (optional):** `RESEND_API_KEY`, `EMAIL_FROM`. Needed to deliver password reset, email verification, saved-search alerts, and other notification emails. Local development without keys logs the reset or verification link to the server console.
 - **Push (optional):** `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
 - **Shared cache/rate limits (optional):** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. Without it, an in-process cache is used.
 - **Worker:** `WORKER_INTERVAL_MS`, `ENABLE_LOCAL_WORKER`.
@@ -78,7 +90,9 @@ All keys are documented in `.env.example`.
 - `GET|POST /api/cron/discover` — runs discovery for all enabled sources, then reminder notifications.
 - `GET|POST /api/cron/reminders` — sends due follow-up reminders, interview reminders, and daily/weekly digests.
 
-Both require `Authorization: Bearer $CRON_SECRET` (or `x-cron-secret`). Example schedules: discovery every 6 hours, reminders hourly. On Vercel, add these as Cron Jobs or use any scheduler. For a self-hosted server, `npm run worker` can run them continuously.
+Both require `Authorization: Bearer $CRON_SECRET` (or `x-cron-secret`). Example schedules: discovery every 6 hours, reminders hourly. A `vercel.json` with these two cron schedules is included; Vercel sends `CRON_SECRET` automatically when that environment variable is set. For other hosts, add the schedules in their dashboard, or run `npm run worker` on a self-hosted server.
+
+The app is ready to deploy but this repository does not include a hosted deployment. To go live you need a host account, a managed PostgreSQL database (`DATABASE_URL`), a long `AUTH_SECRET` and `CRON_SECRET`, a public `APP_URL`, and, for real email delivery, a verified sending domain with `RESEND_API_KEY` and `EMAIL_FROM`.
 
 Production notes:
 - Set `DATABASE_URL` to PostgreSQL and run migrations from `drizzle/` (for example `npx drizzle-kit migrate`), or apply the SQL files in order.
@@ -97,9 +111,11 @@ src/lib/ai/              AI provider, resume/application generators, career assi
 src/lib/jobs/            Taxonomy, normalization, matching, search, discovery, adapters
 src/lib/resume/          File extraction, parsing, formatting, serialization
 src/lib/                 Auth, API helpers, schemas, notifications, email, push, storage, cache
-drizzle/                 SQL migrations
+drizzle/                 SQL migrations (including full-text search index)
 scripts/                 Seed, discovery, worker, and core smoke check
-public/                  Icons and service worker
+tests/                   Unit tests (node:test)
+.github/workflows/       GitHub Actions CI (typecheck, tests, build)
+public/                  Icons, web manifest, offline page, and service worker
 ```
 
 ## Honest limitations
@@ -107,5 +123,11 @@ public/                  Icons and service worker
 - External listings open the employer's official application page. Marking "I applied" only records your own application in the tracker.
 - Match scores and ATS suggestions are guidance estimated from the profile you provide, not hiring predictions.
 - Email, browser push, external AI, Upstash, Adzuna, and USAJOBS are optional and inactive until their credentials are configured. The app works end-to-end without them.
+- Without an email key, verification and password reset emails cannot be delivered. Local development returns or logs the link for testing; production never exposes it.
+- The country filter matches country names, regions, and common state or province codes in the listing location text. It is an estimate from the text, not a verified country field.
+- Pay insights use only active listings that state pay. Pay is annualized and converted to USD with fixed exchange rates in `src/lib/jobs/normalize.ts`, so figures are approximate and sample sizes are shown. JOBVANTA never estimates missing pay.
+- Tracker insights compute average days from applying to the latest update on applications that reached an interview stage. Stage history is not stored, so this is a proxy, not an exact response time.
+- The app ships in English only. Global accessibility basics are in place (skip link, visible focus styles, reduced-motion support, labeled controls), but a full accessibility audit and a second language were not added.
 - Listings are refreshed by discovery; a source may remove a role before JOBVANTA's next run. Always confirm details on the original listing.
-- The optional email/push/AI paths are implemented and typechecked, but were not live-tested in this environment because no provider keys were supplied.
+- The optional email/push/AI paths are implemented and typechecked, but were not live-tested in this environment because no provider keys were supplied. The new career-site adapters were tested live against public boards during development.
+- No hosted deployment is included; see the deployment notes above.

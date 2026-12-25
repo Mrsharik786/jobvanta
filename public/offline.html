@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2457e6" />
+    <title>Offline · JOBVANTA</title>
+    <style>
+      :root {
+        --canvas: #f5f7fb;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --line: #e5e9f0;
+        --brand: #2457e6;
+        --brand-strong: #1a44c2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #070c17;
+          --card: #0e1628;
+          --ink: #f1f5f9;
+          --muted: #94a3b8;
+          --line: #1e2a44;
+          --brand: #4f7cff;
+          --brand-strong: #3e6cf0;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 32px 28px;
+        text-align: center;
+        box-shadow: 0 18px 40px -20px rgba(15, 23, 42, 0.25);
+      }
+      .logo { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin-bottom: 20px; }
+      .logo span { color: var(--brand); }
+      .icon {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 16px;
+        display: grid;
+        place-items: center;
+        border-radius: 16px;
+        background: color-mix(in srgb, var(--brand) 14%, transparent);
+        color: var(--brand);
+      }
+      h1 { font-size: 20px; margin: 0 0 8px; letter-spacing: -0.01em; }
+      p { margin: 0 0 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+      .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+      button, a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border-radius: 12px;
+        padding: 10px 18px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        border: 1px solid transparent;
+        font-family: inherit;
+      }
+      button { background: var(--brand); color: #fff; }
+      button:hover { background: var(--brand-strong); }
+      a { background: transparent; color: var(--ink); border-color: var(--line); }
+      a:hover { border-color: var(--brand); color: var(--brand); }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="logo">JOB<span>VANTA</span></div>
+      <div class="icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5A2.5 2.5 0 0 1 4.5 6h15A2.5 2.5 0 0 1 22 8.5" /><path d="M12 3v3" /><path d="M4 12h16v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M2 13h20" /></svg>
+      </div>
+      <h1>You are offline</h1>
+      <p>JOBVANTA needs an internet connection to load jobs and update your applications. Check your connection, then try again.</p>
+      <div class="actions">
+        <button type="button" onclick="window.location.reload()">Try again</button>
+        <a href="/">Go to home</a>
+      </div>
+    </main>
+  </body>
+</html>

@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Bell, Bot, BriefcaseBusiness, Building2, CheckCheck, ClipboardList, Compass, FileText, Home, LogOut, Menu, Settings, ShieldCheck, Sparkles, X,
+  Bell, Bookmark, Bot, BriefcaseBusiness, Building2, CheckCheck, ClipboardList, Compass, FileText, GraduationCap, Home, Loader2, LogOut, MailCheck, Menu, Settings, ShieldCheck, Sparkles, TrendingUp, X,
 } from 'lucide-react';
 import type { PublicUser } from '@/lib/types';
 import { cn, initials, timeAgo } from '@/lib/utils';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
+import { InstallPrompt } from './InstallPrompt';
 
 interface NavItem {
   href: string;
@@ -21,13 +22,74 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: '/home', label: 'Home', icon: Home },
   { href: '/jobs', label: 'Discover Jobs', icon: Compass },
+  { href: '/searches', label: 'Saved Searches', icon: Bookmark },
   { href: '/matches', label: 'My Matches', icon: Sparkles },
+  { href: '/skills', label: 'Skill Plan', icon: GraduationCap },
+  { href: '/insights', label: 'Pay Insights', icon: TrendingUp },
   { href: '/applications', label: 'Applications', icon: ClipboardList },
   { href: '/resume', label: 'Resume', icon: FileText },
   { href: '/assistant', label: 'AI Career Assistant', icon: Bot, badge: 'AI' },
   { href: '/employer', label: 'Employer Dashboard', icon: Building2 },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
+
+function VerifyEmailBanner() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [devLink, setDevLink] = useState('');
+  const [verified, setVerified] = useState(false);
+
+  async function resend() {
+    setBusy(true);
+    setMessage('');
+    setDevLink('');
+    try {
+      const res = await fetch('/api/auth/resend-verification', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Could not send the verification email.');
+      if (data?.alreadyVerified) {
+        setVerified(true);
+        setMessage('Your email is already verified. Refresh the page to update this notice.');
+        return;
+      }
+      setMessage(
+        data?.sent
+          ? 'Verification email sent. Check your inbox.'
+          : 'Email delivery is not set up on this server yet, so no email was sent.',
+      );
+      if (typeof data?.devLink === 'string') setDevLink(data.devLink);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not send the verification email.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (verified) return null;
+  return (
+    <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-start gap-2 text-xs leading-relaxed sm:text-sm">
+          <MailCheck size={16} className="mt-0.5 shrink-0" aria-hidden />
+          <span>
+            <strong className="font-semibold">Verify your email address.</strong> We sent a confirmation link when you signed up. You can keep using JOBVANTA while your email is unverified.
+          </span>
+        </p>
+        <button type="button" onClick={resend} disabled={busy} className="btn btn-secondary btn-sm shrink-0">
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <MailCheck size={14} />}
+          {message ? 'Send again' : 'Resend email'}
+        </button>
+      </div>
+      {message && <p className="mt-2 text-xs leading-relaxed">{message}</p>}
+      {devLink && (
+        <p className="mt-1 text-xs leading-relaxed">
+          Local test link (email is not configured here):{' '}
+          <a href={devLink} className="font-semibold underline">open verification link</a>
+        </p>
+      )}
+    </div>
+  );
+}
 
 interface NotificationItem {
   id: string;
@@ -227,6 +289,9 @@ export function AppShell({ user, children }: { user: PublicUser; children: React
 
   return (
     <div className="min-h-screen bg-canvas">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-brand focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
+        Skip to main content
+      </a>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] border-r border-line bg-sidebar lg:block">{sidebar}</aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -247,14 +312,16 @@ export function AppShell({ user, children }: { user: PublicUser; children: React
             <ThemeToggle />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
           <div className="mb-4 hidden justify-end gap-2 lg:flex">
             <NotificationBell />
             <ThemeToggle />
           </div>
+          {user.emailVerified === false && <VerifyEmailBanner />}
           {children}
         </main>
       </div>
+      <InstallPrompt />
     </div>
   );
 }

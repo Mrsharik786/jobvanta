@@ -6,6 +6,7 @@ import { errorResponse, jsonOk, parseJson, requireApiRole, verifySameOrigin } fr
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { assistantMessageSchema } from '@/lib/schemas';
 import { clearChatHistory, handleAssistantMessage, saveChatMessage } from '@/lib/ai/assistant';
+import { enforceAIQuota } from '@/lib/ai/limits';
 import { getAIProviderInfo } from '@/lib/ai/provider';
 
 export const maxDuration = 60;
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
     verifySameOrigin(req);
     const user = await requireApiRole(['USER', 'ADMIN']);
     await enforceRateLimit('assistant', user.id, 40, 60);
+    await enforceAIQuota(user);
     const data = await parseJson(req, assistantMessageSchema);
     await saveChatMessage(user.id, 'user', data.message);
     const result = await handleAssistantMessage(user, data.message, data.jobId ?? null);

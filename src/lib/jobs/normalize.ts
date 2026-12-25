@@ -166,7 +166,7 @@ export function extractSalaryFromText(text: string): {
   if (!text) return null;
   const flat = text.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').slice(0, 12000);
   const money = '(?:US\\$|USD|C\\$|CAD|A\\$|AUD|\\$|€|£|₹)\\s?';
-  const number = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?\\s?[kK]';
+  const number = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?\\s?[kK]|\\d+(?:\\.\\d+)?';
   const rangeRe = new RegExp(
     `(${money})(${number})(?:\\s?[kK])?\\s*(?:-|–|—|to)\\s*(?:US\\$|USD|C\\$|CAD|A\\$|AUD|\\$|€|£|₹)?\\s?(${number})(?:\\s?[kK])?`,
     'g',

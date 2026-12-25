@@ -242,6 +242,12 @@ export const SOURCE_LABELS: Record<string, string> = {
   arbeitnow: 'Arbeitnow',
   adzuna: 'Adzuna',
   usajobs: 'USAJOBS · Government',
+  workday: 'Workday · Company career site',
+  smartrecruiters: 'SmartRecruiters · Company career site',
+  workable: 'Workable · Company career site',
+  recruitee: 'Recruitee · Company career site',
+  personio: 'Personio · Company career site',
+  teamtailor: 'Teamtailor · Company career site',
   employer: 'Posted on JOBVANTA',
   partner: 'Licensed partner feed',
 };

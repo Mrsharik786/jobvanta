@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { applications, jobs, notifications, savedJobs, users } from '@/db/schema';
+import { applications, jobs, notifications, savedJobs, savedSearches, users } from '@/db/schema';
 import { normalizeProfile, normalizeSettings } from './schemas';
+import { buildWhere, type JobSearchParams } from './jobs/search';
 import { sendEmail } from './email';
 import { sendPushToUser } from './push';
 import { scoreJob, isProfileMatchable } from './jobs/match';
@@ -12,6 +13,7 @@ import { formatDate, formatDateTime } from './utils';
 
 export type NotificationType =
   | 'NEW_MATCH'
+  | 'SAVED_SEARCH'
   | 'BETTER_MATCH'
   | 'JOB_UPDATE'
   | 'JOB_CLOSED'
@@ -23,6 +25,7 @@ export type NotificationType =
 
 const TYPE_SETTING: Record<NotificationType, keyof NotificationSettings | null> = {
   NEW_MATCH: 'newMatches',
+  SAVED_SEARCH: 'savedSearches',
   BETTER_MATCH: 'newMatches',
   JOB_UPDATE: 'jobUpdates',
   JOB_CLOSED: 'jobUpdates',
@@ -184,6 +187,56 @@ export async function notifyUsersAboutNewJobs(jobIds: string[], maxPerUser = 3):
         dedupeKey: `new-match:${userRow.id}:${job.id}`,
       });
       if (id) created += 1;
+    }
+  }
+  return created;
+}
+
+/**
+ * Alert users when newly discovered jobs match one of their saved searches.
+ * Only jobs inserted by the current discovery run are checked.
+ */
+export async function notifySavedSearchMatches(jobIds: string[], maxPerSearch = 5): Promise<number> {
+  if (jobIds.length === 0) return 0;
+  const db = await getDb();
+  const searches = await db.select().from(savedSearches).where(eq(savedSearches.alertsEnabled, true));
+  if (searches.length === 0) return 0;
+  const newIds = jobIds.slice(0, 3000);
+  let created = 0;
+  for (const search of searches) {
+    const userRows = await db.select().from(users).where(eq(users.id, search.userId)).limit(1);
+    const userRow = userRows[0];
+    if (!userRow || userRow.suspended) continue;
+    const settings = normalizeSettings(userRow.settings).notifications;
+    if (settings.savedSearches === false) continue;
+    let matches: JobRow[] = [];
+    try {
+      const params = (search.params && typeof search.params === 'object' ? search.params : {}) as JobSearchParams;
+      const where = buildWhere(params, null);
+      if (!where) continue;
+      matches = await db
+        .select()
+        .from(jobs)
+        .where(and(where, inArray(jobs.id, newIds), eq(jobs.status, 'ACTIVE')))
+        .orderBy(desc(jobs.discoveredAt))
+        .limit(maxPerSearch);
+    } catch (error) {
+      console.error('Saved search match failed', search.id, error);
+      continue;
+    }
+    for (const job of matches) {
+      const id = await createNotification({
+        userId: search.userId,
+        type: 'SAVED_SEARCH',
+        title: `New match for “${search.name}”: ${job.title}`,
+        body: `${job.companyName} · ${job.location}`,
+        link: `/jobs/${job.id}`,
+        dedupeKey: `saved-search:${search.id}:${job.id}`,
+      });
+      if (id) created += 1;
+    }
+    if (matches.length > 0) {
+      await db.update(savedSearches).set({ lastNotifiedAt: new Date(), updatedAt: new Date() }).where(eq(savedSearches.id, search.id));
     }
   }
   return created;
