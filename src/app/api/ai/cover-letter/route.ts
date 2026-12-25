@@ -1,0 +1,22 @@
+import { NextRequest } from 'next/server';
+import { errorResponse, jsonOk, parseJson, requireApiRole, verifySameOrigin } from '@/lib/api';
+import { ApiError } from '@/lib/errors';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { coverLetterSchema } from '@/lib/schemas';
+import { getJobById } from '@/lib/jobs/search';
+import { generateCoverLetter } from '@/lib/ai/app-assistant';
+
+export async function POST(req: NextRequest) {
+  try {
+    verifySameOrigin(req);
+    const user = await requireApiRole(['USER', 'ADMIN']);
+    await enforceRateLimit('ai-tool', user.id, 60, 3600);
+    const { jobId } = await parseJson(req, coverLetterSchema);
+    const found = await getJobById(jobId, user);
+    if (!found) throw new ApiError(404, 'Job not found.');
+    const result = await generateCoverLetter(user, found.job);
+    return jsonOk(result);
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

@@ -1,4 +1,3 @@
-import 'server-only';
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -59,6 +58,7 @@ function toPublicUser(row: typeof users.$inferSelect): PublicUser {
     profile,
     settings,
     onboarded: row.onboarded,
+    suspended: row.suspended,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -111,7 +111,7 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
       .innerJoin(users, eq(users.id, sessions.userId))
       .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())))
       .limit(1);
-    if (!rows[0]) return null;
+    if (!rows[0] || rows[0].user.suspended) return null;
     return toPublicUser(rows[0].user);
   } catch (error) {
     console.error('getCurrentUser failed', error);

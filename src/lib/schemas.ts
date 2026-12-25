@@ -92,6 +92,27 @@ export const parsedResumeSchema = z.object({
   parseMethod: z.string().max(60).optional(),
 });
 
+export const resumeUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  isPrimary: z.boolean().optional(),
+  parsedData: parsedResumeSchema.optional(),
+});
+
+export const resumeBuildSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name.').max(100),
+  email: z.string().trim().max(254).optional().default(''),
+  phone: z.string().trim().max(60).optional().default(''),
+  location: z.string().trim().max(160).optional().default(''),
+  summary: z.string().trim().max(2000).optional().default(''),
+  desiredTitle: z.string().trim().max(160).optional().default(''),
+  skills: z.array(z.string().trim().min(1).max(80)).max(50).default([]),
+  experience: z.array(experienceEntrySchema).max(15).default([]),
+  education: z.array(educationEntrySchema).max(8).default([]),
+  certifications: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
+  languages: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
+  makePrimary: z.boolean().optional().default(true),
+});
+
 export const profileUpdateSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   headline: z.string().trim().max(160).optional(),
@@ -233,6 +254,12 @@ export const candidateSearchQuerySchema = z.object({
 
 export const assistantMessageSchema = z.object({
   message: z.string().trim().min(1, 'Type a message.').max(1500),
+  jobId: z.string().uuid().nullable().optional(),
+});
+
+export const employerApplicationUpdateSchema = z.object({
+  status: z.enum(['APPLIED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 'OFFER', 'REJECTED', 'HIRED']).optional(),
+  notes: z.string().max(8000).optional(),
 });
 
 export const coverLetterSchema = z.object({ jobId: z.string().uuid() });
@@ -281,6 +308,7 @@ export function normalizeProfile(raw: unknown): UserProfile {
   const r = raw as Partial<UserProfile>;
   const arr = <T,>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
   return {
+    location: typeof r.location === 'string' ? r.location : '',
     skills: arr(r.skills),
     technicalSkills: arr(r.technicalSkills),
     professionalSkills: arr(r.professionalSkills),

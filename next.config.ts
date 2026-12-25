@@ -3,6 +3,12 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   poweredByHeader: false,
+  // Dev-only: allow the hosted preview and tunnel hostnames to load the Next.js dev client.
+  allowedDevOrigins: [
+    '*.freebuff.site',
+    '*.agent37.app',
+    ...(process.env.ALLOWED_DEV_ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean) ?? []),
+  ],
   async headers() {
     return [
       {

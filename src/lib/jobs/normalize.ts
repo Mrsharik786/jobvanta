@@ -127,7 +127,7 @@ export function inferEducationRequirement(text: string): EducationLevel {
   if (/\b(ph\.?d|doctorate|doctoral degree|doctor of philosophy)\b/.test(t)) return 'DOCTORATE';
   if (/\b(master'?s? degree|mba|master of|m\.s\.|m\.a\.)\b/.test(t)) return 'MASTER';
   if (/\b(associate'?s? degree|associate degree)\b/.test(t)) return 'ASSOCIATE';
-  if (/\b(bachelor'?s? degree|bachelors degree|undergraduate degree|four-year degree|bs/ba|ba/bs|b\.s\.|b\.a\.|bachelor)\b/.test(t)) return 'BACHELOR';
+  if (/\b(bachelor'?s? degree|bachelors degree|undergraduate degree|four-year degree|bs\/ba|ba\/bs|b\.s\.|b\.a\.|bachelor)\b/.test(t)) return 'BACHELOR';
   if (/\b(high school diploma|high school|ged|secondary school)\b/.test(t)) return 'HIGH_SCHOOL';
   return 'UNKNOWN';
 }
@@ -190,23 +190,18 @@ export function extractSalaryFromText(text: string): {
     const period = periodCtx ? normalizePeriod(periodCtx) : min < 200 && max < 300 ? 'HOUR' : 'YEAR';
     candidates.push({ min, max, currency, raw: m[0].trim(), index: m.index, period });
   }
-  rangeRe.lastIndex = 0;
-  while ((m = rangeRe.exec(flat))) {
-    // second pass only to cover separate global regex state (no-op safety)
-  }
-
   if (candidates.length > 0) {
     // Prefer a candidate near explicit salary words; otherwise the first range.
     const best = candidates.find((c) => /(salary|compensation|pay range|base pay|base salary|pay rate|wage)/i.test(flat.slice(Math.max(0, c.index - 120), c.index + 120))) ?? candidates[0]!;
     // The range regex loses trailing "k" on the first amount when both use "k".
     let min = best.min;
-    const rawMin = flat.slice(best.index, best.index + best.raw.length);
-    const firstNumberK = rawMin.match(/k\s*(?:-|–|—|to)/i);
-    if (firstNumberK && min < 1000) min *= 1000;
+    const rawRange = flat.slice(best.index, best.index + best.raw.length);
+    const maxHasK = /k\s*$/i.test(rawRange);
+    if (maxHasK && min < 1000) min *= 1000;
     const period = best.period;
     return {
       salaryMin: Math.round(min),
-      salaryMax: Math.round(best.max),
+      salaryMax: Math.round(best.max ?? min),
       salaryCurrency: best.currency,
       salaryPeriod: period,
       salaryRaw: best.raw,
@@ -310,15 +305,19 @@ export function inferSkillsForJob(input: {
 }): { required: string[]; preferred: string[] } {
   const titleSkills = extractSkills(input.title);
   const tagSkills = extractSkills((input.tags ?? []).join(' '));
-  const bodySkills = extractSkills(input.description);
+  // Only read skill signals from substantive description lines. Boilerplate
+  // (benefits, legal text, company marketing) is not a skill requirement.
+  const noisy = /\b(equal opportunity|all qualified applicants|without regard to|compensation|salary range|benefits|perks|we offer|about (us|the company|the team)|our mission|privacy|background check|accommodation|hiring process|interview process|why join|life at|working at|we.re hiring|we are hiring|join us|join our team|how we hire|what we do)\b/i;
+  const segments = input.description
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 15 && s.length <= 700 && !noisy.test(s));
+  const bodySkills = extractSkills(segments.join('\n'));
   const preferredSet = new Set(canonicalizeSkillList(input.existingPreferred ?? []));
   const requiredSet = new Set(canonicalizeSkillList(input.existingRequired ?? []));
 
   // Split sentences to see whether a skill is described as preferred or required.
-  const sentences = input.description
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 8 && s.length < 500);
+  const sentences = segments.filter((s) => s.length > 8 && s.length < 500);
   for (const skill of bodySkills) {
     const mention = sentences.find((sentence) => new RegExp(`(^|[^a-z0-9])${escapeRegex(skill)}([^a-z0-9]|$)`, 'i').test(sentence));
     if (mention && /\b(preferred|nice to have|bonus|plus|desirable|desired|advantageous|a plus)\b/i.test(mention) && !/\b(required|must have)\b/i.test(mention)) {
@@ -454,4 +453,4 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
-export { FX_TO_USD, excerpt };
+export { FX_TO_USD };

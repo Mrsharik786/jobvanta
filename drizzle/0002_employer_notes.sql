@@ -1,0 +1,1 @@
+ALTER TABLE "applications" ADD COLUMN "employer_notes" text DEFAULT '' NOT NULL;

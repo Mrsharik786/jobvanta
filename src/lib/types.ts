@@ -147,6 +147,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
 };
 
 export interface UserProfile {
+  location: string;
   skills: string[];
   technicalSkills: string[];
   professionalSkills: string[];
@@ -173,6 +174,7 @@ export interface UserProfile {
 }
 
 export const EMPTY_PROFILE: UserProfile = {
+  location: '',
   skills: [],
   technicalSkills: [],
   professionalSkills: [],
@@ -211,6 +213,7 @@ export interface PublicUser {
   profile: UserProfile;
   settings: UserSettings;
   onboarded: boolean;
+  suspended?: boolean;
   createdAt: string;
 }
 
@@ -259,14 +262,14 @@ export interface JobRecord {
 }
 
 export interface MatchBreakdown {
-  skills: number;
-  experience: number;
-  education: number;
-  certifications: number;
-  location: number;
-  salary: number;
-  preferences: number;
-  title: number;
+  skills: number | null;
+  experience: number | null;
+  education: number | null;
+  certifications: number | null;
+  location: number | null;
+  salary: number | null;
+  preferences: number | null;
+  title: number | null;
 }
 
 export interface JobMatch {

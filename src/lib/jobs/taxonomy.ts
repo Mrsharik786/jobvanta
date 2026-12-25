@@ -27,7 +27,7 @@ export const SKILLS: SkillDef[] = [
   s('Java', 'technical'),
   s('Go', 'technical', 'golang'),
   s('C++', 'technical', 'cpp'),
-  s('C#', 'technical', 'csharp', '.net'),
+  s('C#', 'technical', 'csharp'),
   s('PHP', 'technical'),
   s('Ruby', 'technical', 'ruby on rails', 'rails'),
   s('Swift', 'technical'),
@@ -67,7 +67,6 @@ export const SKILLS: SkillDef[] = [
   s('Snowflake', 'technical'),
   s('Databricks', 'technical'),
   s('Spark', 'technical', 'apache spark'),
-  s('R', 'technical'),
   s('MATLAB', 'technical'),
   s('Test Automation', 'technical', 'automated testing', 'test automation', 'selenium', 'playwright', 'cypress'),
   s('Quality Assurance', 'technical', 'qa', 'quality control', 'software testing', 'test cases'),
@@ -176,7 +175,7 @@ export const SKILLS: SkillDef[] = [
   s('Auditing', 'professional', 'audit', 'internal audit', 'external audit', 'sox'),
   s('Tax Preparation', 'professional', 'tax', 'tax filing', 'tax returns', 'cpa'),
   s('Human Resources', 'professional', 'hr', 'human resource', 'people operations', 'hr operations'),
-  s('Recruiting', 'professional', 'recruitment', 'talent acquisition', 'sourcing candidates', 'interviewing', 'hiring'),
+  s('Recruiting', 'professional', 'recruitment', 'talent acquisition', 'sourcing candidates', 'applicant tracking', 'ats'),
   s('Onboarding', 'professional', 'employee onboarding', 'new hire orientation'),
   s('Employee Relations', 'professional', 'performance management', 'employee engagement', 'hr policies'),
   s('Training and Development', 'professional', 'training', 'learning and development', 'l&d', 'training delivery'),
@@ -254,10 +253,12 @@ for (const def of SKILLS) {
     if (!SKILL_LOOKUP.has(alias)) SKILL_LOOKUP.set(alias, def.name);
   }
   const aliases = Array.from(new Set(def.aliases))
-    .filter((a) => a.length >= 2)
+    .filter((a) => a.length >= 2 || (def.name === 'R' && a === 'r'))
     .sort((a, b) => b.length - a.length)
     .map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  SKILL_REGEX.set(def.name, new RegExp(`(^|[^a-z0-9+#])(${aliases.join('|')})(?=$|[^a-z0-9+#])`, 'i'));
+  if (aliases.length > 0) {
+    SKILL_REGEX.set(def.name, new RegExp(`(^|[^a-z0-9+#])(${aliases.join('|')})(?=$|[^a-z0-9+#])`, 'i'));
+  }
 }
 
 export function canonicalSkill(raw: string): string {

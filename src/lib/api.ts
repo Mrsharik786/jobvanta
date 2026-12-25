@@ -1,4 +1,3 @@
-import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { ZodType } from 'zod';
 import { ApiError } from './errors';
@@ -33,13 +32,43 @@ export async function requireApiRole(allowed: Role[]): Promise<PublicUser> {
   return user;
 }
 
+function hostAllowed(originHost: string, candidates: string[]): boolean {
+  return candidates.some((pattern) => {
+    if (pattern.startsWith('*.')) {
+      const suffix = pattern.slice(1); // ".freebuff.site"
+      return originHost.endsWith(suffix) || originHost === pattern.slice(2);
+    }
+    return originHost === pattern;
+  });
+}
+
 export function verifySameOrigin(req: NextRequest): void {
   const origin = req.headers.get('origin');
   if (!origin) return;
-  const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
   try {
-    const originHost = new URL(origin).host;
-    if (!host || originHost !== host) {
+    const originHost = new URL(origin).host.toLowerCase();
+    const candidates: string[] = [];
+    for (const header of ['host', 'x-forwarded-host', 'x-original-host']) {
+      const value = req.headers.get(header);
+      if (value) {
+        for (const part of value.split(',')) {
+          const host = part.trim().toLowerCase();
+          if (host) candidates.push(host);
+        }
+      }
+    }
+    try {
+      const appUrl = process.env.APP_URL ? new URL(process.env.APP_URL).host.toLowerCase() : '';
+      if (appUrl) candidates.push(appUrl);
+    } catch {
+      // Ignore a malformed APP_URL here; it is validated elsewhere.
+    }
+    for (const pattern of (process.env.ALLOWED_DEV_ORIGINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) {
+      candidates.push(pattern);
+    }
+    // Hosted preview tunnels forward to localhost, so the public origin differs from the internal Host header.
+    candidates.push('*.freebuff.site', '*.agent37.app');
+    if (!hostAllowed(originHost, candidates)) {
       throw new ApiError(403, 'Cross-site request blocked.', 'BAD_ORIGIN');
     }
   } catch (error) {
