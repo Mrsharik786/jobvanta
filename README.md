@@ -89,10 +89,21 @@ All keys are documented in `.env.example`.
 - **Core:** `DATABASE_URL` (optional locally), `AUTH_SECRET`, `APP_URL`, `CRON_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_EMAILS`.
 - **AI (optional):** `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_PROVIDER`, or Baseten (`BASETEN_API_KEY`, `BASETEN_MODEL_ID`, `BASETEN_API_URL`). Without these, built-in analysis runs everything.
 - **Discovery:** `GREENHOUSE_BOARDS`, `LEVER_BOARDS`, `ASHBY_BOARDS`, `ARBEITNOW_PAGES`, `WORKDAY_BOARDS` (`tenant|site|wdN`), `SMARTRECRUITERS_COMPANIES`, `WORKABLE_ACCOUNTS`, `RECRUITEE_COMPANIES`, `RECRUITEE_API_TOKEN`, `PERSONIO_COMPANIES`, `TEAMTAILOR_COMPANIES`, `MAX_JOBS_PER_SOURCE`, `DISCOVERY_PER_PAGE`. Optional licensed feeds: `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `ADZUNA_COUNTRY`, `USAJOBS_API_KEY`, `USAJOBS_EMAIL`. Built-in remote-first feeds that need no key: Remote OK, Himalayas, and We Work Remotely. Remotive is intentionally not included because of its terms of use. The career-site adapters and remote-first feeds come with verified public sources as defaults; set a variable to an empty value to skip that source.
-- **Email (optional):** `RESEND_API_KEY`, `EMAIL_FROM`. Needed to deliver password reset, email verification, saved-search alerts, and other notification emails. Local development without keys logs the reset or verification link to the server console. For quick local tests, use Resend's test sender `JOBVANTA <onboarding@resend.dev>`; Resend then delivers only to the email address of the Resend account owner. Sending to other people needs a verified domain in Resend and a `from` address on that domain.
+- **Email (optional):** `RESEND_API_KEY`, `EMAIL_FROM`. Needed to deliver password reset, email verification, saved-search alerts, and other notification emails. Local development without keys logs the reset or verification link to the server console. For quick local tests, use Resend's test sender `JOBVANTA <onboarding@resend.dev>`; Resend then delivers only to the email address of the Resend account owner. To email any user, verify a domain in Resend and set `EMAIL_FROM` to an address on that domain. See [Email delivery with Resend](#email-delivery-with-resend).
 - **Push (optional):** `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
 - **Shared cache/rate limits (optional):** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. Without it, an in-process cache is used.
 - **Updater and worker:** `AUTO_UPDATER` (default on), `AUTO_UPDATE_INTERVAL_MINUTES` (default 20, range 5–1440), `WORKER_INTERVAL_MS`, `ENABLE_LOCAL_WORKER`.
+
+### Email delivery with Resend
+
+Resend's test sender (`onboarding@resend.dev`) sends only to the email address of the Resend account owner. To send digest and alert emails to any user, verify a domain you own and send from it.
+
+1. **Create an API key.** In Resend, open [API Keys](https://resend.com/api-keys), create a key with **Sending access**, and save it on the server as `RESEND_API_KEY` (host environment or secret store, never in the repository).
+2. **Add your domain.** In Resend, open [Domains](https://resend.com/domains), choose **Add Domain**, and enter a domain you control. A subdomain such as `notifications.example.com` works well. Copy the DNS records Resend shows into your DNS provider exactly as given (DKIM and SPF; for a CNAME record, turn off proxy features such as Cloudflare's orange cloud). Wait until Resend marks the domain as verified; this often takes minutes but can take up to 72 hours. Add a DMARC record when you can; Resend recommends it for deliverability.
+3. **Set the sender.** Set `EMAIL_FROM` to an address on the verified domain, for example `EMAIL_FROM=JOBVANTA <notifications@yourdomain.com>`. If you verified a subdomain, the sender must use that subdomain (for example `hello@notifications.example.com`), not the root domain.
+4. **Restart and test.** Restart the server so it reads the new values. Sign in as any JOBVANTA user, open **Settings → Notifications**, and select **Send me a test digest**. The `[Test]` email should arrive at that user's address.
+
+If Resend refuses the send, the test card shows Resend's reason and what to change. Common cases: `API key is invalid` means create a new key and update `RESEND_API_KEY`; `You can only send testing emails…` means `EMAIL_FROM` still uses `onboarding@resend.dev`; `… domain is not verified` means finish DNS verification and make `EMAIL_FROM` use the verified domain. Resend's [Logs](https://resend.com/logs) show each delivery.
 
 ## Scheduled jobs and deployment
 
