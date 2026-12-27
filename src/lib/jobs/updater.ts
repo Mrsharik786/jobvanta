@@ -5,6 +5,7 @@ import { discoveryRuns, platformSettings } from '@/db/schema';
 import { runDiscovery, type DiscoverySummary } from './discover';
 
 const UPDATER_LOCK_KEY = 'nomad.updaterLock';
+const UPDATER_LAST_RUN_KEY = 'nomad.updaterLastRun';
 const UPDATER_LOCK_TTL_MS = 15 * 60_000;
 
 /**
@@ -21,6 +22,44 @@ export interface UpdaterState {
   lastRunAt: string | null;
   lastInserted: number | null;
   lastError: string | null;
+}
+
+/** Saved result of the last updater run that actually ran. Shared by all app instances. */
+export interface UpdaterLastRun {
+  startedAt: string;
+  finishedAt: string;
+  trigger: 'auto' | 'admin';
+  actorEmail: string | null;
+  ok: boolean;
+  inserted: number;
+  updated: number;
+  closed: number;
+  skipped: number;
+  sourcesTotal: number;
+  sourcesFailed: number;
+  error: string | null;
+}
+
+/** Read a stored last-run value safely; malformed rows return null. */
+export function normalizeUpdaterLastRun(value: unknown): UpdaterLastRun | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.startedAt !== 'string' || typeof v.finishedAt !== 'string') return null;
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? Math.round(x) : 0);
+  return {
+    startedAt: v.startedAt,
+    finishedAt: v.finishedAt,
+    trigger: v.trigger === 'admin' ? 'admin' : 'auto',
+    actorEmail: typeof v.actorEmail === 'string' && v.actorEmail ? v.actorEmail : null,
+    ok: v.ok === true,
+    inserted: num(v.inserted),
+    updated: num(v.updated),
+    closed: num(v.closed),
+    skipped: num(v.skipped),
+    sourcesTotal: num(v.sourcesTotal),
+    sourcesFailed: num(v.sourcesFailed),
+    error: typeof v.error === 'string' && v.error ? v.error.slice(0, 300) : null,
+  };
 }
 
 type UpdaterGlobal = typeof globalThis & {
@@ -109,6 +148,26 @@ export async function getUpdaterLock(): Promise<{ owner: string; acquiredAt: num
   return { owner: value.owner, acquiredAt: typeof value.acquiredAt === 'number' ? value.acquiredAt : 0, expiresAt: value.expiresAt };
 }
 
+async function saveUpdaterLastRun(run: UpdaterLastRun): Promise<void> {
+  try {
+    const db = await getDb();
+    const now = new Date();
+    const value: Record<string, unknown> = { ...run };
+    await db
+      .insert(platformSettings)
+      .values({ key: UPDATER_LAST_RUN_KEY, value, updatedAt: now })
+      .onConflictDoUpdate({ target: platformSettings.key, set: { value, updatedAt: now } });
+  } catch (error) {
+    console.error('[updater] could not save last run result', error);
+  }
+}
+
+export async function getUpdaterLastRun(): Promise<UpdaterLastRun | null> {
+  const db = await getDb();
+  const rows = await db.select().from(platformSettings).where(eq(platformSettings.key, UPDATER_LAST_RUN_KEY)).limit(1);
+  return normalizeUpdaterLastRun(rows[0]?.value);
+}
+
 export async function getLastDiscoveryFinishedAt(): Promise<Date | null> {
   const db = await getDb();
   const rows = await db
@@ -120,14 +179,17 @@ export async function getLastDiscoveryFinishedAt(): Promise<Date | null> {
   return rows[0]?.finishedAt ?? null;
 }
 
-export async function runAutoUpdate(options?: { force?: boolean }): Promise<{ ran: boolean; reason: string; summary?: DiscoverySummary }> {
+export async function runAutoUpdate(options?: { force?: boolean; trigger?: 'auto' | 'admin'; actorEmail?: string }): Promise<{ ran: boolean; reason: string; summary?: DiscoverySummary; error?: string }> {
   const s = store();
   const state = s.state;
   if (s.running) return { ran: false, reason: 'already_running' };
   if (!options?.force && !updaterEnabled()) return { ran: false, reason: 'disabled' };
   s.running = true;
   const owner = `${process.pid}-${randomUUID()}`;
+  const trigger: 'auto' | 'admin' = options?.trigger === 'admin' ? 'admin' : 'auto';
+  const actorEmail = options?.actorEmail ?? null;
   let locked = false;
+  let startedAt: string | null = null;
   try {
     locked = await acquireUpdaterLock(owner);
     if (!locked) return { ran: false, reason: 'locked' };
@@ -135,7 +197,8 @@ export async function runAutoUpdate(options?: { force?: boolean }): Promise<{ ra
       const last = await getLastDiscoveryFinishedAt();
       if (!isUpdateDue(last)) return { ran: false, reason: 'not_due' };
     }
-    const summary = await runDiscovery({ source: 'all', trigger: 'auto' });
+    startedAt = new Date().toISOString();
+    const summary = await runDiscovery({ source: 'all', trigger });
     const failed = summary.results.filter((result) => result.status === 'FAILED');
     const attempted = summary.results.filter((result) => result.status !== 'SKIPPED');
     state.lastRunAt = new Date().toISOString();
@@ -150,12 +213,42 @@ export async function runAutoUpdate(options?: { force?: boolean }): Promise<{ ra
     } else {
       state.lastError = null;
     }
+    await saveUpdaterLastRun({
+      startedAt: summary.startedAt || startedAt,
+      finishedAt: summary.finishedAt,
+      trigger,
+      actorEmail,
+      ok: failed.length === 0,
+      inserted: summary.inserted,
+      updated: summary.updated,
+      closed: summary.closed,
+      skipped: summary.skipped,
+      sourcesTotal: summary.results.length,
+      sourcesFailed: failed.length,
+      error: state.lastError,
+    });
     return { ran: true, reason: 'updated', summary };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     state.lastError = message.slice(0, 300);
     console.error('[updater] automatic job update failed', message);
-    return { ran: false, reason: 'error' };
+    if (startedAt) {
+      await saveUpdaterLastRun({
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        trigger,
+        actorEmail,
+        ok: false,
+        inserted: 0,
+        updated: 0,
+        closed: 0,
+        skipped: 0,
+        sourcesTotal: 0,
+        sourcesFailed: 0,
+        error: message.slice(0, 300),
+      });
+    }
+    return { ran: false, reason: 'error', error: message.slice(0, 300) };
   } finally {
     if (locked) await releaseUpdaterLock(owner);
     s.running = false;
@@ -196,4 +289,4 @@ export function getUpdaterStatus(): UpdaterState & { enabled: boolean; started: 
   return { ...s.state, started: s.started, running: s.running, enabled: updaterEnabled(), intervalMinutes: updaterIntervalMinutes() };
 }
 
-export { UPDATER_LOCK_KEY, UPDATER_LOCK_TTL_MS };
+export { UPDATER_LOCK_KEY, UPDATER_LOCK_TTL_MS, UPDATER_LAST_RUN_KEY };

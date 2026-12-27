@@ -18,7 +18,7 @@ import { normalizeJob } from '../src/lib/jobs/normalize';
 import { scoreJob } from '../src/lib/jobs/match';
 import { jobReportSchema, normalizeProfile, normalizeSettings } from '../src/lib/schemas';
 import { buildWeeklyRemoteDigest, createDigestUnsubscribeToken, verifyDigestUnsubscribeToken } from '../src/lib/nomad-digest';
-import { isUpdateDue } from '../src/lib/jobs/updater';
+import { isUpdateDue, normalizeUpdaterLastRun } from '../src/lib/jobs/updater';
 import { describeSavedSearch, normalizeSavedSearchParams } from '../src/lib/saved-searches';
 import { parseRemoteOkJobs } from '../src/lib/jobs/adapters/remoteok';
 import { parseHimalayasJobs } from '../src/lib/jobs/adapters/himalayas';
@@ -527,4 +527,32 @@ test('automatic updater runs when the last successful sync is older than the int
   assert.equal(isUpdateDue(new Date(now - 10 * 60000), now, interval), false);
   assert.equal(isUpdateDue(new Date(now - 25 * 60000), now, interval), true);
   assert.equal(isUpdateDue('not-a-date', now, interval), true);
+});
+
+test('updater last-run records are normalized and invalid values are rejected', () => {
+  const run = normalizeUpdaterLastRun({
+    startedAt: '2026-12-27T10:00:00.000Z',
+    finishedAt: '2026-12-27T10:01:00.000Z',
+    trigger: 'admin',
+    actorEmail: 'admin@jobvanta.local',
+    ok: true,
+    inserted: 4,
+    updated: 20,
+    closed: 1,
+    skipped: 3,
+    sourcesTotal: 6,
+    sourcesFailed: 0,
+    error: null,
+  });
+  assert.ok(run);
+  assert.equal(run.trigger, 'admin');
+  assert.equal(run.actorEmail, 'admin@jobvanta.local');
+  assert.equal(run.inserted, 4);
+  assert.equal(run.ok, true);
+  assert.equal(run.error, null);
+  assert.equal(normalizeUpdaterLastRun(null), null);
+  assert.equal(normalizeUpdaterLastRun({}), null);
+  assert.equal(normalizeUpdaterLastRun({ startedAt: 'x', finishedAt: 'y', trigger: 'other', inserted: -5, error: 12 })?.trigger, 'auto');
+  assert.equal(normalizeUpdaterLastRun({ startedAt: 'x', finishedAt: 'y', inserted: -5 })?.inserted, 0);
+  assert.equal(normalizeUpdaterLastRun({ startedAt: 'x', finishedAt: 'y', error: 12 })?.error, null);
 });

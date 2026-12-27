@@ -174,7 +174,7 @@ export function AdminDashboard() {
               {data.topSkills?.length > 0 && <><h3 className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted">Most requested skills</h3><div className="flex flex-wrap gap-1.5">{data.topSkills.map((s: any) => <span key={s.skill} className="rounded-md bg-soft px-2 py-0.5 text-[11px] font-medium text-ink">{s.skill} <span className="text-muted">{s.count}</span></span>)}</div></>}
             </section>
             <section className="card p-5">
-              <h2 className="mb-3 font-display text-base font-bold text-ink">Recent discovery runs</h2>
+              <h2 className="mb-3 flex items-center justify-between gap-2 font-display text-base font-bold text-ink">Recent discovery runs <Link href="/admin/updater" className="text-xs font-bold text-brand hover:underline">Updater page →</Link></h2>
               <div className="space-y-2">
                 {data.recentRuns.length === 0 && <p className="text-sm text-muted">No discovery runs recorded yet.</p>}
                 {data.recentRuns.slice(0, 8).map((r: any) => (
@@ -297,7 +297,10 @@ export function AdminDashboard() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted">Discovery pulls fresh listings from official feeds. Disabled sources are skipped. Each run records a report.</p>
-            <button type="button" disabled={busy !== ''} onClick={async () => { const res = await act('run-all', '/api/admin/discovery', 'POST', { source: 'all' }, 'Discovery run completed.'); if (res?.summary) setNotice(`Discovery finished: ${res.summary.inserted} new, ${res.summary.updated} updated, ${res.summary.skipped} skipped, ${res.summary.closed} closed.`); }} className="btn btn-primary">{busy === 'run-all' ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Run all sources</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/admin/updater" className="btn btn-secondary"><Activity size={15} /> Updater status</Link>
+              <button type="button" disabled={busy !== ''} onClick={async () => { const res = await act('run-all', '/api/admin/discovery', 'POST', { source: 'all' }, 'Discovery run completed.'); if (res?.summary) setNotice(`Discovery finished: ${res.summary.inserted} new, ${res.summary.updated} updated, ${res.summary.skipped} skipped, ${res.summary.closed} closed.`); }} className="btn btn-primary">{busy === 'run-all' ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Run all sources</button>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {data.adapters.map((a: any) => (

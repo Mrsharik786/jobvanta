@@ -49,6 +49,7 @@ Every listing is real: jobs come from official company career APIs (Greenhouse, 
 - Employer verification workflow with candidate notification.
 - Job moderation and report resolution (dismiss, resolve, or resolve and remove the listing).
 - Discovery control: view adapter readiness, run all or one source, enable/disable sources, inspect recent runs.
+- Job updater page (`/admin/updater`): last run time and result, database lock status, automatic updater schedule, and a Run now button that uses the same lock. Recent discovery runs are listed with their trigger and per-source results.
 - Integration status for AI, Baseten, Resend email, Web Push, Upstash cache, database, and cron — secrets are only read from environment variables and never shown.
 - AI usage analytics, platform settings (JSON key/value), system health, and searchable audit log.
 - CSV export of the newest 5,000 rows for the audit log, discovery runs, and AI usage.
