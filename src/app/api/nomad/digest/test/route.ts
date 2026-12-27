@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { ApiError } from '@/lib/errors';
 import { errorResponse, jsonOk, requireApiUser, verifySameOrigin } from '@/lib/api';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { emailFailureMessage } from '@/lib/email';
 import { sendTestDigestToUser } from '@/lib/nomad-digest';
 
 /** Send a signed-in user one real test copy of the weekly remote digest. */
@@ -18,7 +19,11 @@ export async function POST(req: NextRequest) {
       throw new ApiError(400, 'No remote jobs are available yet. Try again after the next job update.', 'NO_JOBS');
     }
     if (result.error === 'send_failed') {
-      throw new ApiError(502, 'Could not send the test email. Check the server email settings and try again.', 'SEND_FAILED');
+      // Show Resend's real reason and the setting to change instead of a generic error.
+      const message = result.failure
+        ? emailFailureMessage(result.failure)
+        : 'Could not send the test email. Check the server email settings and try again.';
+      throw new ApiError(502, message, 'SEND_FAILED');
     }
     if (result.error === 'user_not_found') {
       throw new ApiError(404, 'Account not found.', 'NOT_FOUND');

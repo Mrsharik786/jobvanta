@@ -18,7 +18,7 @@ import { normalizeJob } from '../src/lib/jobs/normalize';
 import { scoreJob } from '../src/lib/jobs/match';
 import { emailAllowedBySettings, jobReportSchema, normalizeProfile, normalizeSettings } from '../src/lib/schemas';
 import { buildWeeklyRemoteDigest, createDigestUnsubscribeToken, orderDigestJobs, verifyDigestUnsubscribeToken } from '../src/lib/nomad-digest';
-import { listUnsubscribeHeaders } from '../src/lib/email';
+import { emailFailureMessage, listUnsubscribeHeaders, sendEmailResult } from '../src/lib/email';
 import { isUpdateDue, normalizeUpdaterLastRun } from '../src/lib/jobs/updater';
 import { describeSavedSearch, normalizeSavedSearchParams } from '../src/lib/saved-searches';
 import { parseRemoteOkJobs } from '../src/lib/jobs/adapters/remoteok';
@@ -569,6 +569,99 @@ test('email safety helpers cover one-click unsubscribe and users who turned off 
     'an explicit weekly digest opt-in still sends',
   );
   assert.equal(emailAllowedBySettings({ notifications: { email: true, industryUpdates: true, newMatches: false, savedSearches: false } }), true);
+});
+
+test('email failure messages show the Resend reason and the setting to change', () => {
+  const invalidKey = emailFailureMessage({ kind: 'rejected', status: 401, code: 'validation_error', message: 'API key is invalid' });
+  assert.ok(invalidKey.includes('Resend rejected the API key (HTTP 401).'));
+  assert.ok(invalidKey.includes('API key is invalid'));
+  assert.ok(invalidKey.includes('Create a new API key in Resend and save it as RESEND_API_KEY'));
+
+  const testSender = emailFailureMessage({
+    kind: 'rejected',
+    status: 403,
+    code: 'validation_error',
+    message:
+      'You can only send testing emails to your own email address (owner@example.com). To send emails to other recipients, please verify a domain at resend.com/domains, and change the `from` address to an email using this domain.',
+  });
+  assert.ok(testSender.includes('You can only send testing emails to your own email address'));
+  assert.ok(testSender.includes('o***@example.com'), 'masks the Resend account email');
+  assert.ok(!testSender.includes('owner@example.com'));
+  assert.ok(testSender.includes('verify a domain at resend.com/domains'));
+  assert.ok(testSender.includes('set EMAIL_FROM to an address on that domain'));
+  assert.ok(testSender.includes('HTTP 403'));
+
+  const unverified = emailFailureMessage({ kind: 'rejected', status: 403, code: 'validation_error', message: 'The example.com domain is not verified. Please, add and verify your domain.' });
+  assert.ok(unverified.includes('The example.com domain is not verified.'));
+  assert.ok(unverified.includes('Verify the domain at resend.com/domains'));
+  assert.ok(unverified.includes('EMAIL_FROM'));
+
+  const quota = emailFailureMessage({ kind: 'rejected', status: 429, code: 'daily_quota_exceeded', message: 'You have exceeded your daily email sending quota.' });
+  assert.ok(quota.includes('You have exceeded your daily email sending quota.'));
+  assert.ok(quota.includes('Wait for the quota to reset or upgrade the Resend plan'));
+
+  const rate = emailFailureMessage({ kind: 'rejected', status: 429, code: 'rate_limit_exceeded', message: 'Too many requests. Please limit the number of requests per second.' });
+  assert.ok(rate.includes('rate limit (HTTP 429)'));
+  assert.ok(rate.includes('Wait a moment and try again.'));
+
+  const badFrom = emailFailureMessage({ kind: 'rejected', status: 422, code: 'validation_error', message: 'Invalid `from` field. The email address needs to follow the format.' });
+  assert.ok(badFrom.includes('Invalid `from` field.'));
+  assert.ok(badFrom.includes('EMAIL_FROM'));
+  assert.ok(badFrom.includes('you@yourdomain.com'));
+
+  const other = emailFailureMessage({ kind: 'rejected', status: 400, code: 'validation_error', message: 'Something odd happened.' });
+  assert.ok(other.includes('Resend rejected the test email (HTTP 400).'));
+  assert.ok(other.includes('Something odd happened.'));
+
+  const network = emailFailureMessage({ kind: 'unreachable', message: 'fetch failed' });
+  assert.ok(network.includes('could not reach Resend (fetch failed)'));
+  const timeout = emailFailureMessage({ kind: 'unreachable', message: 'The operation was aborted due to timeout' });
+  assert.ok(timeout.includes('timed out'));
+
+  const missing = emailFailureMessage({ kind: 'not_configured' });
+  assert.ok(missing.includes('RESEND_API_KEY'));
+  assert.ok(missing.includes('EMAIL_FROM'));
+});
+
+test('sendEmailResult keeps the Resend status and message when the send fails', async () => {
+  const realFetch = globalThis.fetch;
+  const oldKey = process.env.RESEND_API_KEY;
+  const oldFrom = process.env.EMAIL_FROM;
+  process.env.RESEND_API_KEY = 're_test_key';
+  process.env.EMAIL_FROM = 'JOBVANTA <onboarding@resend.dev>';
+  try {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ statusCode: 403, name: 'validation_error', message: 'You can only send testing emails to your own email address (owner@example.com).' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch;
+    const rejected = await sendEmailResult({ to: 'riley@example.com', subject: 'Test digest', text: 'Hello' });
+    assert.equal(rejected.ok, false);
+    if (!rejected.ok) {
+      assert.equal(rejected.failure.kind, 'rejected');
+      if (rejected.failure.kind === 'rejected') {
+        assert.equal(rejected.failure.status, 403);
+        assert.equal(rejected.failure.code, 'validation_error');
+        assert.ok(rejected.failure.message.includes('only send testing emails'));
+      }
+    }
+
+    globalThis.fetch = (async () => {
+      throw new Error('connect ECONNREFUSED 127.0.0.1:443');
+    }) as typeof fetch;
+    const unreachable = await sendEmailResult({ to: 'riley@example.com', subject: 'Test digest', text: 'Hello' });
+    assert.equal(unreachable.ok, false);
+    if (!unreachable.ok) {
+      assert.equal(unreachable.failure.kind, 'unreachable');
+      if (unreachable.failure.kind === 'unreachable') assert.ok(unreachable.failure.message.includes('ECONNREFUSED'));
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+    if (oldKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = oldKey;
+    if (oldFrom === undefined) delete process.env.EMAIL_FROM;
+    else process.env.EMAIL_FROM = oldFrom;
+  }
 });
 
 test('automatic updater runs when the last successful sync is older than the interval', () => {

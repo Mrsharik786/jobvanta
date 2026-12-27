@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { and, desc, eq, gte, inArray, or } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { companyFollows, jobs, platformSettings, savedSearches, users } from '@/db/schema';
-import { isEmailConfigured, sendEmail } from '@/lib/email';
+import { isEmailConfigured, sendEmail, sendEmailResult, type EmailFailure } from '@/lib/email';
 import { emailAllowedBySettings, normalizeProfile, normalizeSettings } from '@/lib/schemas';
 import { companyKey } from './company';
 import { buildWhere } from '@/lib/jobs/search';
@@ -413,6 +413,8 @@ export interface TestDigestResult {
   sent: boolean;
   jobs: number;
   error: 'email_not_configured' | 'user_not_found' | 'no_jobs' | 'send_failed' | null;
+  /** Why Resend refused the send, when the send failed. */
+  failure?: EmailFailure;
 }
 
 /**
@@ -452,7 +454,7 @@ export async function sendTestDigestToUser(userId: string, now = new Date()): Pr
     test: true,
     fallbackJobs,
   });
-  const ok = await sendEmail({ to: userRow.email, subject: email.subject, text: email.text, html: email.html, unsubscribeUrl });
-  if (!ok) return { sent: false, jobs: 0, error: 'send_failed' };
+  const result = await sendEmailResult({ to: userRow.email, subject: email.subject, text: email.text, html: email.html, unsubscribeUrl });
+  if (!result.ok) return { sent: false, jobs: 0, error: 'send_failed', failure: result.failure };
   return { sent: true, jobs: data.jobs.length, error: null };
 }
