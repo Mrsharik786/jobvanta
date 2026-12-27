@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-o
 import { getDb } from '@/db';
 import { applications, companyFollows, jobs, notifications, savedJobs, savedSearches, users } from '@/db/schema';
 import { companyKey } from './company';
-import { normalizeProfile, normalizeSettings } from './schemas';
+import { emailAllowedBySettings, normalizeProfile, normalizeSettings } from './schemas';
 import { buildWhere, type JobSearchParams } from './jobs/search';
 import { sendEmail } from './email';
 import { sendPushToUser } from './push';
@@ -129,7 +129,7 @@ export async function createNotification(input: CreateNotificationInput): Promis
     const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
     const link = input.link ? `${appUrl}${input.link.startsWith('/') ? input.link : `/${input.link}`}` : appUrl;
     const tasks: Promise<void>[] = [];
-    if (settings.email) {
+    if (emailAllowedBySettings(user.settings)) {
       tasks.push(
         (async () => {
           const ok = await sendEmail({
@@ -426,7 +426,7 @@ export async function runReminderJob(): Promise<{ deadlines: number; interviews:
       .where(and(eq(notifications.userId, userRow.id), isNull(notifications.emailSentAt), isNull(notifications.readAt)))
       .orderBy(desc(notifications.createdAt))
       .limit(15);
-    if (pending.length === 0 || !settings.email) continue;
+    if (pending.length === 0 || !emailAllowedBySettings(userRow.settings)) continue;
     const text = [
       `Hi ${userRow.name},`,
       '',

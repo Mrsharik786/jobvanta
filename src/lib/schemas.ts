@@ -374,6 +374,22 @@ export function normalizeSettings(raw: unknown): UserSettings {
   };
 }
 
+const EMAIL_TOPIC_KEYS = ['newMatches', 'savedSearches', 'jobUpdates', 'deadlines', 'interviews', 'messages', 'industryUpdates'] as const;
+
+/**
+ * True only when the user still accepts email. This is false when the email
+ * channel is off, or when the user turned off every email topic.
+ */
+export function emailAllowedBySettings(raw: unknown): boolean {
+  const n = normalizeSettings(raw).notifications;
+  if (!n.email) return false;
+  const rawN = raw && typeof raw === 'object' ? (raw as { notifications?: Record<string, unknown> }).notifications : undefined;
+  const anyTopicOn = EMAIL_TOPIC_KEYS.some((key) => n[key] !== false);
+  // remoteDigest was added after the other topics. Count it only when it is
+  // saved as on, so older accounts that turned off every email topic stay off.
+  return anyTopicOn || rawN?.remoteDigest === true;
+}
+
 export function buildProfileFromResume(parsed: ParsedResume, previous?: UserProfile): UserProfile {
   const prev = previous ?? { ...EMPTY_PROFILE };
   const langCert = parsed.certifications ?? [];

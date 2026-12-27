@@ -10,26 +10,57 @@ function page(title: string, message: string, status: number): Response {
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
-/** One-click unsubscribe link from the weekly remote digest email. */
-export async function GET(req: NextRequest) {
-  const token = req.nextUrl.searchParams.get('token') || '';
+const INVALID_LINK = {
+  status: 400,
+  title: 'Invalid link',
+  message: 'This unsubscribe link is not valid. Sign in and turn off the weekly remote digest in Settings.',
+};
+
+async function turnDigestOff(token: string) {
   const userId = verifyDigestUnsubscribeToken(token);
-  if (!userId) {
-    return page('Invalid link', 'This unsubscribe link is not valid. Sign in and turn off the weekly remote digest in Settings.', 400);
-  }
+  if (!userId) return INVALID_LINK;
   try {
     const db = await getDb();
     const rows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     const row = rows[0];
-    if (!row) return page('Digest is off', 'This account no longer exists, so no emails will be sent.', 200);
+    if (!row) {
+      return { status: 200, title: 'Digest is off', message: 'This account no longer exists, so no emails will be sent.' };
+    }
     const settings = normalizeSettings(row.settings);
     if (settings.notifications.remoteDigest !== false) {
       settings.notifications.remoteDigest = false;
       await db.update(users).set({ settings, updatedAt: new Date() }).where(eq(users.id, userId));
     }
-    return page('Weekly remote digest is off', 'You will not get the weekly remote job digest any more. Other alerts follow your notification settings.', 200);
+    return { status: 200, title: 'Weekly remote digest is off', message: 'You will not get the weekly remote job digest any more. Other alerts follow your notification settings.' };
   } catch (error) {
     console.error('Digest unsubscribe failed', error);
-    return page('Could not update', 'Please try again, or turn off the weekly remote digest in Settings.', 500);
+    return { status: 500, title: 'Could not update', message: 'Please try again, or turn off the weekly remote digest in Settings.' };
   }
+}
+
+/** One-click unsubscribe link from the weekly remote digest email. */
+export async function GET(req: NextRequest) {
+  const result = await turnDigestOff(req.nextUrl.searchParams.get('token') || '');
+  return page(result.title, result.message, result.status);
+}
+
+/**
+ * One-click unsubscribe POST from mail apps (List-Unsubscribe-Post, RFC 8058).
+ * The signed token comes from the link URL or a form body.
+ */
+export async function POST(req: NextRequest) {
+  let token = req.nextUrl.searchParams.get('token') || '';
+  if (!token) {
+    try {
+      if ((req.headers.get('content-type') || '').includes('application/x-www-form-urlencoded')) {
+        const form = await req.formData();
+        const bodyToken = form.get('token');
+        if (typeof bodyToken === 'string') token = bodyToken;
+      }
+    } catch {
+      // Ignore a malformed body. The token check below rejects a missing token.
+    }
+  }
+  const result = await turnDigestOff(token);
+  return page(result.title, result.message, result.status);
 }

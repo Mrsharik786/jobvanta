@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, gte, inArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, or } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { jobs, platformSettings, savedSearches, users } from '@/db/schema';
+import { companyFollows, jobs, platformSettings, savedSearches, users } from '@/db/schema';
 import { isEmailConfigured, sendEmail } from '@/lib/email';
-import { normalizeProfile, normalizeSettings } from '@/lib/schemas';
+import { emailAllowedBySettings, normalizeProfile, normalizeSettings } from '@/lib/schemas';
+import { companyKey } from './company';
 import { buildWhere } from '@/lib/jobs/search';
 import { normalizeSavedSearchParams, savedSearchToSearchParams, type SavedSearchFilters } from '@/lib/saved-searches';
 import { REMOTE_SCOPE_LABELS } from '@/lib/remote-prefs';
@@ -41,6 +42,10 @@ export interface WeeklyDigestInput {
   appUrl: string;
   topCompanies?: WeeklyDigestCompany[];
   unsubscribeUrl?: string;
+  /** Test email asked for in Settings: same format, marked as a test. */
+  test?: boolean;
+  /** Test email that used current remote jobs because no alert matches were found. */
+  fallbackJobs?: boolean;
 }
 
 export interface WeeklyDigestEmail {
@@ -89,16 +94,41 @@ export function verifyDigestUnsubscribeToken(token: string): string | null {
   return userId;
 }
 
+/** Put jobs from followed companies first, then newest jobs first. */
+export function orderDigestJobs<T extends Pick<WeeklyDigestJob, 'companyName' | 'discoveredAt'>>(jobsList: T[], followedCompanyKeys: string[]): T[] {
+  const followed = new Set(followedCompanyKeys);
+  const rank = (job: T) => (followed.has(companyKey(job.companyName)) ? 0 : 1);
+  return [...jobsList].sort((a, b) => rank(a) - rank(b) || Date.parse(b.discoveredAt) - Date.parse(a.discoveredAt));
+}
+
 /** Weekly remote digest (plain text + HTML) built only from real active remote listings. */
 export function buildWeeklyRemoteDigest(input: WeeklyDigestInput): WeeklyDigestEmail {
   const appUrl = input.appUrl.replace(/\/$/, '');
   const count = input.jobs.length;
-  const subject = `JOBVANTA remote weekly · ${count} new remote job${count === 1 ? '' : 's'}`;
+  const subject = input.test
+    ? `[Test] JOBVANTA remote weekly · ${count} remote job${count === 1 ? '' : 's'}`
+    : `JOBVANTA remote weekly · ${count} new remote job${count === 1 ? '' : 's'}`;
+  const introText = input.test
+    ? input.fallbackJobs
+      ? `This is a test email from JOBVANTA. It shows the weekly remote digest with ${count} current remote job${count === 1 ? '' : 's'} from JOBVANTA. Your real weekly digest lists new remote jobs that match your remote job alerts.`
+      : `This is a test email from JOBVANTA. It shows the weekly remote digest with ${count} new remote job${count === 1 ? '' : 's'} from the last 7 days that match your remote job alerts.`
+    : `Here ${count === 1 ? 'is' : 'are'} ${count} new remote job${count === 1 ? '' : 's'} added to JOBVANTA in the last 7 days that match your remote job alerts:`;
+  const introHtml = input.test
+    ? input.fallbackJobs
+      ? `This is a test email from JOBVANTA. It shows the weekly remote digest with <strong>${count}</strong> current remote job${count === 1 ? '' : 's'} from JOBVANTA. Your real weekly digest lists new remote jobs that match your remote job alerts.`
+      : `This is a test email from JOBVANTA. It shows the weekly remote digest with <strong>${count}</strong> new remote job${count === 1 ? '' : 's'} from the last 7 days that match your remote job alerts.`
+    : `Here ${count === 1 ? 'is' : 'are'} <strong>${count}</strong> new remote job${count === 1 ? '' : 's'} added to JOBVANTA in the last 7 days that match your remote job alerts:`;
   const companies = (input.topCompanies ?? []).filter((company) => company.name.trim() && company.count > 0).slice(0, 5);
   const settingsUrl = `${appUrl}/settings`;
   const searchesUrl = `${appUrl}/searches`;
   const weeklyUrl = `${appUrl}/nomad/weekly`;
   const unsubscribeUrl = input.unsubscribeUrl || settingsUrl;
+  const footerText = input.test
+    ? `You asked for this test email in Settings (${settingsUrl}).`
+    : `You get this email because you have a remote job alert turned on. Change alerts in Saved Searches (${searchesUrl}) or Notifications (${settingsUrl}).`;
+  const footerHtml = input.test
+    ? `You asked for this test email in <a href="${escapeHtml(settingsUrl)}" style="color:#059669">Settings</a>.`
+    : `You get this email because you have a remote job alert turned on. <a href="${escapeHtml(settingsUrl)}" style="color:#059669">Change alerts in Settings</a> or <a href="${escapeHtml(searchesUrl)}" style="color:#059669">Saved Searches</a>.`;
 
   const rows = input.jobs.map((job, index) => {
     const scope = REMOTE_SCOPE_LABELS[job.remoteScope] ?? 'Region not stated';
@@ -114,7 +144,7 @@ export function buildWeeklyRemoteDigest(input: WeeklyDigestInput): WeeklyDigestE
   const textLines: string[] = [
     `Hi ${input.userName},`,
     '',
-    `Here ${count === 1 ? 'is' : 'are'} ${count} new remote job${count === 1 ? '' : 's'} added to JOBVANTA in the last 7 days that match your remote job alerts:`,
+    introText,
     '',
   ];
   for (const row of rows) {
@@ -135,7 +165,7 @@ export function buildWeeklyRemoteDigest(input: WeeklyDigestInput): WeeklyDigestE
     `See all new remote jobs this week: ${weeklyUrl}`,
     `Browse the Nomad Center: ${appUrl}/nomad`,
     '',
-    `You get this email because you have a remote job alert turned on. Change alerts in Saved Searches (${searchesUrl}) or Notifications (${settingsUrl}).`,
+    footerText,
     `Turn off the weekly remote digest: ${unsubscribeUrl}`,
   );
   const text = textLines.join('\n');
@@ -169,7 +199,7 @@ export function buildWeeklyRemoteDigest(input: WeeklyDigestInput): WeeklyDigestE
     <p style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em">JOBVANTA</p>
     <p style="margin:2px 0 18px;font-size:12px;color:#64748b">Nomad Center · weekly remote update</p>
     <p style="margin:0 0 8px;font-size:15px">Hi ${escapeHtml(input.userName)},</p>
-    <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#334155">Here ${count === 1 ? 'is' : 'are'} <strong>${count}</strong> new remote job${count === 1 ? '' : 's'} added to JOBVANTA in the last 7 days that match your remote job alerts:</p>
+    <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#334155">${introHtml}</p>
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">${jobBlocks}</table>
     ${companyBlock}
     <div style="margin:22px 0 0">
@@ -177,11 +207,125 @@ export function buildWeeklyRemoteDigest(input: WeeklyDigestInput): WeeklyDigestE
     </div>
     <p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:#64748b">Every listing above is marked remote by its source. Hybrid and on-site roles never appear in this digest. Open the original listing before you apply.</p>
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0 12px"/>
-    <p style="margin:0;font-size:12px;line-height:1.6;color:#64748b">You get this email because you have a remote job alert turned on. <a href="${escapeHtml(settingsUrl)}" style="color:#059669">Change alerts in Settings</a> or <a href="${escapeHtml(searchesUrl)}" style="color:#059669">Saved Searches</a>.</p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#64748b">${footerHtml}</p>
     <p style="margin:6px 0 0;font-size:12px;line-height:1.6;color:#64748b"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#64748b">Turn off the weekly remote digest</a></p>
   </div></body></html>`;
 
   return { subject, text, html };
+}
+
+const digestJobColumns = {
+  id: jobs.id,
+  title: jobs.title,
+  companyName: jobs.companyName,
+  location: jobs.location,
+  remoteScope: jobs.remoteScope,
+  sourceName: jobs.sourceName,
+  discoveredAt: jobs.discoveredAt,
+  salaryMin: jobs.salaryMin,
+  salaryMax: jobs.salaryMax,
+  salaryCurrency: jobs.salaryCurrency,
+  salaryPeriod: jobs.salaryPeriod,
+  salaryRaw: jobs.salaryRaw,
+};
+
+type DigestJobQueryRow = {
+  id: string;
+  title: string;
+  companyName: string;
+  location: string;
+  remoteScope: string | null;
+  sourceName: string;
+  discoveredAt: Date;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: string | null;
+  salaryRaw: string | null;
+};
+
+function toWeeklyDigestJob(row: DigestJobQueryRow): WeeklyDigestJob {
+  return {
+    id: row.id,
+    title: row.title,
+    companyName: row.companyName,
+    location: row.location,
+    remoteScope: (row.remoteScope as RemoteScope) || 'UNKNOWN',
+    sourceName: row.sourceName,
+    discoveredAt: row.discoveredAt.toISOString(),
+    salaryMin: row.salaryMin,
+    salaryMax: row.salaryMax,
+    salaryCurrency: row.salaryCurrency,
+    salaryPeriod: row.salaryPeriod,
+    salaryRaw: row.salaryRaw,
+  };
+}
+
+function topCompaniesFromJobs(items: WeeklyDigestJob[], limit = 5): WeeklyDigestCompany[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const companyName = item.companyName.trim();
+    if (companyName) counts.set(companyName, (counts.get(companyName) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([name, count]) => ({ name, count }));
+}
+
+/** Remote alert filters from saved searches. Other searches are ignored. */
+function remoteFiltersFromSearches(searches: Array<{ params: unknown }>): SavedSearchFilters[] {
+  const list: SavedSearchFilters[] = [];
+  for (const search of searches) {
+    try {
+      const filters = normalizeSavedSearchParams(search.params);
+      if (filters.workplace === 'REMOTE') list.push(filters);
+    } catch {
+      // Ignore malformed legacy params.
+    }
+  }
+  return list;
+}
+
+/** Real remote jobs for one user, with jobs from followed companies first. */
+async function collectDigestJobs(
+  userId: string,
+  filtersList: SavedSearchFilters[],
+  profile: ReturnType<typeof normalizeProfile>,
+  cutoff: Date,
+): Promise<{ jobs: WeeklyDigestJob[]; topCompanies: WeeklyDigestCompany[] } | null> {
+  const db = await getDb();
+  const found = new Map<string, WeeklyDigestJob>();
+  for (const filters of filtersList) {
+    try {
+      const where = buildWhere(savedSearchToSearchParams(filters), profile);
+      if (!where) continue;
+      const matches = await db
+        .select(digestJobColumns)
+        .from(jobs)
+        .where(and(where, gte(jobs.discoveredAt, cutoff), eq(jobs.status, 'ACTIVE'), eq(jobs.isActive, true)))
+        .orderBy(desc(jobs.discoveredAt))
+        .limit(12);
+      for (const match of matches) found.set(match.id, toWeeklyDigestJob(match));
+    } catch (error) {
+      console.error('Weekly digest search failed', error);
+    }
+  }
+  if (found.size === 0) return null;
+  const followedRows = await db.select({ companyKey: companyFollows.companyKey }).from(companyFollows).where(eq(companyFollows.userId, userId));
+  const ordered = orderDigestJobs(Array.from(found.values()), followedRows.map((row) => row.companyKey));
+  return { jobs: ordered.slice(0, 8), topCompanies: topCompaniesFromJobs(Array.from(found.values())) };
+}
+
+async function latestActiveRemoteJobs(limit = 5): Promise<WeeklyDigestJob[]> {
+  const db = await getDb();
+  const rows = await db
+    .select(digestJobColumns)
+    .from(jobs)
+    .where(and(eq(jobs.status, 'ACTIVE'), eq(jobs.isActive, true), or(eq(jobs.isRemote, true), eq(jobs.workplaceType, 'REMOTE'))))
+    .orderBy(desc(jobs.discoveredAt))
+    .limit(limit);
+  return rows.map(toWeeklyDigestJob);
 }
 
 /**
@@ -238,74 +382,20 @@ export async function sendWeeklyRemoteDigest(options?: { force?: boolean; now?: 
 
   for (const userRow of userRows) {
     const settings = normalizeSettings(userRow.settings).notifications;
-    if (!settings.email || settings.savedSearches === false || settings.remoteDigest === false) continue;
+    if (!emailAllowedBySettings(userRow.settings) || settings.savedSearches === false || settings.remoteDigest === false) continue;
     const profile = normalizeProfile(userRow.profile);
-    const found = new Map<string, WeeklyDigestJob>();
-    for (const filters of remoteByUser.get(userRow.id) ?? []) {
-      try {
-        const where = buildWhere(savedSearchToSearchParams(filters), profile);
-        if (!where) continue;
-        const matches = await db
-          .select({
-            id: jobs.id,
-            title: jobs.title,
-            companyName: jobs.companyName,
-            location: jobs.location,
-            remoteScope: jobs.remoteScope,
-            sourceName: jobs.sourceName,
-            discoveredAt: jobs.discoveredAt,
-            salaryMin: jobs.salaryMin,
-            salaryMax: jobs.salaryMax,
-            salaryCurrency: jobs.salaryCurrency,
-            salaryPeriod: jobs.salaryPeriod,
-            salaryRaw: jobs.salaryRaw,
-          })
-          .from(jobs)
-          .where(and(where, gte(jobs.discoveredAt, cutoff), eq(jobs.status, 'ACTIVE'), eq(jobs.isActive, true)))
-          .orderBy(desc(jobs.discoveredAt))
-          .limit(12);
-        for (const match of matches) {
-          found.set(match.id, {
-            id: match.id,
-            title: match.title,
-            companyName: match.companyName,
-            location: match.location,
-            remoteScope: (match.remoteScope as RemoteScope) || 'UNKNOWN',
-            sourceName: match.sourceName,
-            discoveredAt: match.discoveredAt.toISOString(),
-            salaryMin: match.salaryMin,
-            salaryMax: match.salaryMax,
-            salaryCurrency: match.salaryCurrency,
-            salaryPeriod: match.salaryPeriod,
-            salaryRaw: match.salaryRaw,
-          });
-        }
-      } catch (error) {
-        console.error('Weekly digest search failed', error);
-      }
-    }
-    const digestJobs = Array.from(found.values())
-      .sort((a, b) => Date.parse(b.discoveredAt) - Date.parse(a.discoveredAt))
-      .slice(0, 8);
-    if (digestJobs.length === 0) continue;
-    const companyCounts = new Map<string, number>();
-    for (const item of found.values()) {
-      const companyName = item.companyName.trim();
-      if (companyName) companyCounts.set(companyName, (companyCounts.get(companyName) ?? 0) + 1);
-    }
-    const topCompanies = Array.from(companyCounts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 5)
-      .map(([name, count]) => ({ name, count }));
+    const data = await collectDigestJobs(userRow.id, remoteByUser.get(userRow.id) ?? [], profile, cutoff);
+    if (!data) continue;
     recipients += 1;
+    const unsubscribeUrl = `${appUrl}/api/nomad/digest/unsubscribe?token=${encodeURIComponent(createDigestUnsubscribeToken(userRow.id))}`;
     const email = buildWeeklyRemoteDigest({
       userName: userRow.name,
-      jobs: digestJobs,
+      jobs: data.jobs,
       appUrl,
-      topCompanies,
-      unsubscribeUrl: `${appUrl}/api/nomad/digest/unsubscribe?token=${encodeURIComponent(createDigestUnsubscribeToken(userRow.id))}`,
+      topCompanies: data.topCompanies,
+      unsubscribeUrl,
     });
-    const ok = await sendEmail({ to: userRow.email, subject: email.subject, text: email.text, html: email.html });
+    const ok = await sendEmail({ to: userRow.email, subject: email.subject, text: email.text, html: email.html, unsubscribeUrl });
     if (ok) sent += 1;
   }
 
@@ -317,4 +407,52 @@ export async function sendWeeklyRemoteDigest(options?: { force?: boolean; now?: 
 
   await markSent();
   return { sent, recipients, skipped: null };
+}
+
+export interface TestDigestResult {
+  sent: boolean;
+  jobs: number;
+  error: 'email_not_configured' | 'user_not_found' | 'no_jobs' | 'send_failed' | null;
+}
+
+/**
+ * Send one real test copy of the weekly remote digest to the signed-in user.
+ * Uses the same matched remote jobs as the weekly email. If there are no
+ * matches yet, it uses current active remote jobs and says so in the email.
+ */
+export async function sendTestDigestToUser(userId: string, now = new Date()): Promise<TestDigestResult> {
+  if (!isEmailConfigured()) return { sent: false, jobs: 0, error: 'email_not_configured' };
+  const db = await getDb();
+  const userRows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  const userRow = userRows[0];
+  if (!userRow) return { sent: false, jobs: 0, error: 'user_not_found' };
+  const searchRows = await db
+    .select()
+    .from(savedSearches)
+    .where(and(eq(savedSearches.userId, userId), eq(savedSearches.alertsEnabled, true)));
+  const filtersList = remoteFiltersFromSearches(searchRows);
+  const profile = normalizeProfile(userRow.profile);
+  const cutoff = new Date(now.getTime() - WEEK_MS);
+  let data = filtersList.length > 0 ? await collectDigestJobs(userId, filtersList, profile, cutoff) : null;
+  let fallbackJobs = false;
+  if (!data) {
+    const latest = await latestActiveRemoteJobs();
+    if (latest.length === 0) return { sent: false, jobs: 0, error: 'no_jobs' };
+    fallbackJobs = true;
+    data = { jobs: latest, topCompanies: topCompaniesFromJobs(latest) };
+  }
+  const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const unsubscribeUrl = `${appUrl}/api/nomad/digest/unsubscribe?token=${encodeURIComponent(createDigestUnsubscribeToken(userRow.id))}`;
+  const email = buildWeeklyRemoteDigest({
+    userName: userRow.name,
+    jobs: data.jobs,
+    appUrl,
+    topCompanies: data.topCompanies,
+    unsubscribeUrl,
+    test: true,
+    fallbackJobs,
+  });
+  const ok = await sendEmail({ to: userRow.email, subject: email.subject, text: email.text, html: email.html, unsubscribeUrl });
+  if (!ok) return { sent: false, jobs: 0, error: 'send_failed' };
+  return { sent: true, jobs: data.jobs.length, error: null };
 }

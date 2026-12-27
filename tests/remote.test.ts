@@ -16,8 +16,9 @@ import {
 import { buildDedupeKey, companyKey, companySlug, hasSameSourceDuplicates, pickCrossSourcePrimary } from '../src/lib/company';
 import { normalizeJob } from '../src/lib/jobs/normalize';
 import { scoreJob } from '../src/lib/jobs/match';
-import { jobReportSchema, normalizeProfile, normalizeSettings } from '../src/lib/schemas';
-import { buildWeeklyRemoteDigest, createDigestUnsubscribeToken, verifyDigestUnsubscribeToken } from '../src/lib/nomad-digest';
+import { emailAllowedBySettings, jobReportSchema, normalizeProfile, normalizeSettings } from '../src/lib/schemas';
+import { buildWeeklyRemoteDigest, createDigestUnsubscribeToken, orderDigestJobs, verifyDigestUnsubscribeToken } from '../src/lib/nomad-digest';
+import { listUnsubscribeHeaders } from '../src/lib/email';
 import { isUpdateDue, normalizeUpdaterLastRun } from '../src/lib/jobs/updater';
 import { describeSavedSearch, normalizeSavedSearchParams } from '../src/lib/saved-searches';
 import { parseRemoteOkJobs } from '../src/lib/jobs/adapters/remoteok';
@@ -518,6 +519,56 @@ test('weekly remote digest email lists real jobs and settings links', () => {
   assert.ok(email.text.includes('https://jobvanta.test/jobs/job-1'));
   assert.ok(email.text.includes('https://jobvanta.test/nomad/weekly'));
   assert.ok(email.text.includes('You get this email because you have a remote job alert turned on'));
+});
+
+test('weekly digest puts followed companies first and marks test emails', () => {
+  const jobs = [
+    { id: 'a', title: 'Newest Other', companyName: 'Other Co', location: 'Remote', remoteScope: 'UNKNOWN' as const, sourceName: 'Test', discoveredAt: '2026-12-24T00:00:00.000Z' },
+    { id: 'b', title: 'Older Followed', companyName: 'Acme Inc.', location: 'Remote', remoteScope: 'UNKNOWN' as const, sourceName: 'Test', discoveredAt: '2026-12-20T00:00:00.000Z' },
+    { id: 'c', title: 'Newer Followed', companyName: 'acme inc', location: 'Remote', remoteScope: 'UNKNOWN' as const, sourceName: 'Test', discoveredAt: '2026-12-22T00:00:00.000Z' },
+  ];
+  const ordered = orderDigestJobs(jobs, ['acme']);
+  assert.deepEqual(ordered.map((job) => job.id), ['c', 'b', 'a']);
+  assert.deepEqual(orderDigestJobs(jobs, []).map((job) => job.id), ['a', 'c', 'b']);
+
+  const testEmail = buildWeeklyRemoteDigest({
+    userName: 'Sam',
+    appUrl: 'https://jobvanta.test',
+    jobs: [{ id: 'job-1', title: 'Support Specialist', companyName: 'Acme', location: 'Worldwide', remoteScope: 'WORLDWIDE', sourceName: 'Remote OK', discoveredAt: '2026-12-20T00:00:00.000Z' }],
+    test: true,
+    fallbackJobs: true,
+    unsubscribeUrl: 'https://jobvanta.test/api/nomad/digest/unsubscribe?token=abc',
+  });
+  assert.match(testEmail.subject, /^\[Test\]/);
+  assert.ok(testEmail.text.includes('This is a test email from JOBVANTA.'));
+  assert.ok(testEmail.text.includes('current remote job'));
+  assert.ok(testEmail.text.includes('You asked for this test email in Settings'));
+  assert.ok(testEmail.html.includes('This is a test email from JOBVANTA.'));
+  assert.ok(testEmail.html.includes('You asked for this test email'));
+});
+
+test('email safety helpers cover one-click unsubscribe and users who turned off all email', () => {
+  const headers = listUnsubscribeHeaders('https://jobvanta.test/api/nomad/digest/unsubscribe?token=abc');
+  assert.equal(headers['List-Unsubscribe'], '<https://jobvanta.test/api/nomad/digest/unsubscribe?token=abc>');
+  assert.equal(headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+
+  assert.equal(emailAllowedBySettings({}), true);
+  assert.equal(emailAllowedBySettings({ notifications: { email: false } }), false);
+  assert.equal(
+    emailAllowedBySettings({
+      notifications: { newMatches: false, savedSearches: false, jobUpdates: false, deadlines: false, interviews: false, messages: false, industryUpdates: false },
+    }),
+    false,
+    'older accounts with every saved email topic off stay quiet',
+  );
+  assert.equal(
+    emailAllowedBySettings({
+      notifications: { newMatches: false, savedSearches: false, jobUpdates: false, deadlines: false, interviews: false, messages: false, industryUpdates: false, remoteDigest: true },
+    }),
+    true,
+    'an explicit weekly digest opt-in still sends',
+  );
+  assert.equal(emailAllowedBySettings({ notifications: { email: true, industryUpdates: true, newMatches: false, savedSearches: false } }), true);
 });
 
 test('automatic updater runs when the last successful sync is older than the interval', () => {

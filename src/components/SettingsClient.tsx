@@ -90,6 +90,9 @@ export function SettingsClient({ user }: { user: PublicUser }) {
   const [remoteDigest, setRemoteDigest] = useState(n.remoteDigest !== false);
   const [emailEnabled, setEmailEnabled] = useState(n.email);
   const [pushEnabled, setPushEnabled] = useState(n.push);
+  const [testDigestBusy, setTestDigestBusy] = useState(false);
+  const [testDigestMessage, setTestDigestMessage] = useState('');
+  const [testDigestError, setTestDigestError] = useState('');
 
   // Privacy / push / deletion
   const [pushInfo, setPushInfo] = useState<{ configured: boolean; publicKey: string | null; subscriptions: number } | null>(null);
@@ -155,6 +158,23 @@ export function SettingsClient({ user }: { user: PublicUser }) {
 
   async function savePrivacy() {
     await patchProfile({ profile: { openToWork, searchable, resumeVisibleToEmployers: resumeVisible } }, 'Privacy settings saved.');
+  }
+
+  async function sendTestDigest() {
+    setTestDigestBusy(true);
+    setTestDigestError('');
+    setTestDigestMessage('');
+    try {
+      const res = await fetch('/api/nomad/digest/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Could not send the test digest.');
+      const count = typeof data.jobs === 'number' ? data.jobs : 0;
+      setTestDigestMessage(`Test digest sent to ${user.email} with ${count} real remote job${count === 1 ? '' : 's'}.`);
+    } catch (e) {
+      setTestDigestError(e instanceof Error ? e.message : 'Could not send the test digest.');
+    } finally {
+      setTestDigestBusy(false);
+    }
   }
 
   function urlBase64ToUint8Array(base64: string) {
@@ -238,7 +258,7 @@ export function SettingsClient({ user }: { user: PublicUser }) {
         {TABS.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} type="button" onClick={() => { setTab(t.id); setMessage(''); setError(''); }} className={cn('inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all', tab === t.id ? 'border-brand bg-brand text-white shadow-sm' : 'border-line bg-card text-muted hover:text-ink')}>
+            <button key={t.id} type="button" onClick={() => { setTab(t.id); setMessage(''); setError(''); setTestDigestMessage(''); setTestDigestError(''); }} className={cn('inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all', tab === t.id ? 'border-brand bg-brand text-white shadow-sm' : 'border-line bg-card text-muted hover:text-ink')}>
               <Icon size={16} /> {t.label}
             </button>
           );
@@ -388,6 +408,16 @@ export function SettingsClient({ user }: { user: PublicUser }) {
               <Toggle checked={pushEnabled} onChange={setPushEnabled} label="Browser push notifications" description="Only works on browsers where you have enabled push in Privacy & account." />
             </div>
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-soft p-3 text-xs leading-relaxed text-muted"><Mail size={14} className="mt-0.5 shrink-0" /> Email and push are optional integrations. If the server has no email or push key configured, in-app notifications still work.</p>
+          </section>
+
+          <section className="card p-5 sm:p-6">
+            <h2 className="font-display text-base font-bold text-ink">Test the weekly digest</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">Send a test copy of the weekly remote digest to <span className="font-semibold text-ink">{user.email}</span>. It shows the real email format with current remote listings. Email delivery needs RESEND_API_KEY and EMAIL_FROM on the server.</p>
+            {testDigestMessage && <Alert tone="success" className="mt-4">{testDigestMessage}</Alert>}
+            {testDigestError && <Alert tone="error" className="mt-4">{testDigestError}</Alert>}
+            <div className="mt-4">
+              <button type="button" onClick={sendTestDigest} disabled={testDigestBusy} className="btn btn-secondary btn-sm">{testDigestBusy ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />} Send me a test digest</button>
+            </div>
           </section>
 
           <div className="flex justify-end">
