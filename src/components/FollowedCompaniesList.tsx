@@ -26,7 +26,7 @@ export function FollowedCompaniesList({ companies: initial, signedIn }: { compan
       <EmptyState
         icon={Building2}
         title="You do not follow any companies yet"
-        description="Open a remote company page or a job card in the Nomad Center and select Follow company. JOBVANTA sends an alert when a new remote job from that company is discovered."
+        description="Open a remote company page and select Follow company, or use the bell button next to a company in the Nomad Center. JOBVANTA sends an alert when a new remote job from that company is discovered."
         action={<Link href="/nomad" className="btn btn-primary btn-sm">Find remote companies</Link>}
       />
     );

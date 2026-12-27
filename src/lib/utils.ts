@@ -186,6 +186,8 @@ export function formatSalary(job: {
   const period = job.salaryPeriod || 'YEAR';
   const suffix: Record<string, string> = { YEAR: '/yr', HOUR: '/hr', MONTH: '/mo', DAY: '/day', WEEK: '/wk' };
   if (job.salaryMin && job.salaryMax) {
+    // A source can state one figure as both min and max; show it once, not as "X – X".
+    if (job.salaryMin === job.salaryMax) return `${formatMoney(job.salaryMin, currency)}${suffix[period] ?? ''}`;
     return `${formatMoney(job.salaryMin, currency)} – ${formatMoney(job.salaryMax, currency)}${suffix[period] ?? ''}`;
   }
   if (job.salaryMin) return `From ${formatMoney(job.salaryMin, currency)}${suffix[period] ?? ''}`;
