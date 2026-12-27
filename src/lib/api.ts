@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { ZodType } from 'zod';
 import { ApiError } from './errors';
+import { appOrigin } from './app-url';
 import { getCurrentUser } from './auth';
 import type { PublicUser, Role } from './types';
 
@@ -57,11 +58,13 @@ export function verifySameOrigin(req: NextRequest): void {
         }
       }
     }
-    try {
-      const appUrl = process.env.APP_URL ? new URL(process.env.APP_URL).host.toLowerCase() : '';
-      if (appUrl) candidates.push(appUrl);
-    } catch {
-      // Ignore a malformed APP_URL here; it is validated elsewhere.
+    const publicOrigin = appOrigin('');
+    if (publicOrigin) {
+      try {
+        candidates.push(new URL(publicOrigin).host.toLowerCase());
+      } catch {
+        // Ignore a malformed APP_URL here; it is validated elsewhere.
+      }
     }
     for (const pattern of (process.env.ALLOWED_DEV_ORIGINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) {
       candidates.push(pattern);

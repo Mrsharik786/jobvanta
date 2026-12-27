@@ -5,6 +5,7 @@ import { companyFollows, jobs, platformSettings, savedSearches, users } from '@/
 import { isEmailConfigured, sendEmail, sendEmailResult, type EmailFailure } from '@/lib/email';
 import { emailAllowedBySettings, normalizeProfile, normalizeSettings } from '@/lib/schemas';
 import { companyKey } from './company';
+import { appOrigin } from './app-url';
 import { buildWhere } from '@/lib/jobs/search';
 import { normalizeSavedSearchParams, savedSearchToSearchParams, type SavedSearchFilters } from '@/lib/saved-searches';
 import { REMOTE_SCOPE_LABELS } from '@/lib/remote-prefs';
@@ -376,7 +377,7 @@ export async function sendWeeklyRemoteDigest(options?: { force?: boolean; now?: 
     .from(users)
     .where(and(inArray(users.id, Array.from(remoteByUser.keys())), inArray(users.role, ['USER', 'ADMIN']), eq(users.suspended, false)));
   const cutoff = new Date(now.getTime() - WEEK_MS);
-  const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const appUrl = appOrigin();
   let sent = 0;
   let recipients = 0;
 
@@ -443,7 +444,7 @@ export async function sendTestDigestToUser(userId: string, now = new Date()): Pr
     fallbackJobs = true;
     data = { jobs: latest, topCompanies: topCompaniesFromJobs(latest) };
   }
-  const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const appUrl = appOrigin();
   const unsubscribeUrl = `${appUrl}/api/nomad/digest/unsubscribe?token=${encodeURIComponent(createDigestUnsubscribeToken(userRow.id))}`;
   const email = buildWeeklyRemoteDigest({
     userName: userRow.name,

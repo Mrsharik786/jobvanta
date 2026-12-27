@@ -3,6 +3,7 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { authTokens } from '@/db/schema';
 import { hashToken } from './auth';
+import { appOrigin } from './app-url';
 import { isEmailConfigured, sendEmail } from './email';
 
 export type AuthTokenType = 'PASSWORD_RESET' | 'EMAIL_VERIFY';
@@ -13,7 +14,7 @@ const TTL_MS: Record<AuthTokenType, number> = {
 };
 
 export function authAppUrl(): string {
-  return (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  return appOrigin();
 }
 
 /** Create a random, single-use token. Only its hash is stored. Older unused tokens of the same type are removed. */

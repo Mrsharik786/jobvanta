@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-o
 import { getDb } from '@/db';
 import { applications, companyFollows, jobs, notifications, savedJobs, savedSearches, users } from '@/db/schema';
 import { companyKey } from './company';
+import { appOrigin } from './app-url';
 import { emailAllowedBySettings, normalizeProfile, normalizeSettings } from './schemas';
 import { buildWhere, type JobSearchParams } from './jobs/search';
 import { sendEmail } from './email';
@@ -126,7 +127,7 @@ export async function createNotification(input: CreateNotificationInput): Promis
   if (!notificationId) return null;
 
   if (settings.frequency === 'INSTANT') {
-    const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+    const appUrl = appOrigin('');
     const link = input.link ? `${appUrl}${input.link.startsWith('/') ? input.link : `/${input.link}`}` : appUrl;
     const tasks: Promise<void>[] = [];
     if (emailAllowedBySettings(user.settings)) {
@@ -416,7 +417,7 @@ export async function runReminderJob(): Promise<{ deadlines: number; interviews:
 
   // Email digest for users who chose daily or weekly frequency.
   const digestUsers = await db.select().from(users).where(inArray(users.role, ['USER', 'ADMIN']));
-  const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const appUrl = appOrigin();
   for (const userRow of digestUsers) {
     const settings = normalizeSettings(userRow.settings).notifications;
     if (settings.frequency === 'INSTANT') continue;

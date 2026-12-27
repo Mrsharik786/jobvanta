@@ -3,11 +3,12 @@ import type { CompanyRow, JobRow } from '@/db/schema';
 import { buildFingerprint, annualizeSalary, inferIndustry, isValidHttpUrl } from './jobs/normalize';
 import { canonicalizeSkillList, extractSkills } from './jobs/taxonomy';
 import type { employerJobSchema } from './schemas';
+import { appOrigin } from './app-url';
 
 type EmployerJobInput = z.infer<typeof employerJobSchema>;
 
 export function appBaseUrl(): string {
-  return (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  return appOrigin();
 }
 
 /** Map validated employer job input to database fields shared by create and edit. */
